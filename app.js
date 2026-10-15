@@ -18,6 +18,13 @@ const supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const REDIRECT_URL = 'https://kwonsehan.github.io/eisenhower/';
 
+// [자동 서버 깨우기] 앱 로드 즉시 백그라운드에서 절전 상태인 서버를 선제적으로 깨웁니다.
+setTimeout(() => {
+  if (typeof warmUpServer === 'function') {
+    warmUpServer();
+  }
+}, 50);
+
 
 /* ============================================================
    2. 앱 전역 상태
@@ -219,15 +226,94 @@ async function upsertTasksToDB(taskList) {
 
 
 /* ============================================================
-   6. 인증 (Authentication)
+   6. 인증 (Authentication) & 자동 서버 깨우기 (Pre-warming)
 ============================================================ */
 
+let isServerWarm = false;
+
+/**
+ * ⚡ 자동 서버 깨우기 (Pre-warming):
+ * Supabase 무료 플랜은 7일 이상 미접속 시 절전(Sleep) 모드로 전환됩니다.
+ * 앱에 접속하자마자 백그라운드에서 가벼운 신호(Health check)를 보내
+ * 사용자가 로그인 버튼을 누르기 전에 미리 서버를 깨워둡니다.
+ */
+async function warmUpServer() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/health`, {
+      method: 'GET',
+      headers: { apikey: SUPABASE_ANON_KEY },
+      signal: AbortSignal.timeout(5000), // 5초 타임아웃
+    });
+    if (res.ok) {
+      isServerWarm = true;
+      console.log('⚡ [Supabase] 서버 웜업 완료 (정상 가동 중)');
+    }
+  } catch (e) {
+    console.log('⚡ [Supabase] 서버 웜업 신호 전달됨 (부팅 진행 중):', e.message);
+  }
+}
+
+/**
+ * 🔐 안전한 Google 로그인 (Safe OAuth Trigger):
+ * 1) 버튼 더블클릭 방지 및 로딩 상태 전환
+ * 2) 서버가 절전 상태에서 깨어나는 중이면 친절한 안내와 함께 대기/재시도
+ * 3) 정상 준비 완료 시 Google OAuth 페이지로 안전하게 이동
+ */
 async function signInWithGoogle() {
-  const { error } = await supabaseClient.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: REDIRECT_URL },
-  });
-  if (error) showToast('⚠️ 로그인 실패: ' + error.message, 'error');
+  const btn = document.getElementById('btn-google-login');
+  const textEl = document.getElementById('google-login-text');
+  const hintEl = document.getElementById('login-status-hint');
+
+  // 중복 클릭 방지 및 시각적 안내
+  if (btn) btn.disabled = true;
+  if (textEl) textEl.textContent = '연결 중... ⏳';
+  if (hintEl) {
+    hintEl.textContent = '☕ 서버 상태 확인 및 연결 중...';
+    hintEl.classList.remove('hidden');
+  }
+
+  try {
+    // 서버가 아직 깨어나지 않은 경우 최대 3회 가볍게 핑을 날려 대기
+    let ready = isServerWarm;
+    if (!ready) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          if (hintEl && attempt > 1) {
+            hintEl.textContent = `☕ 서버를 깨우는 중입니다 (${attempt}/3)... 잠시만 기다려주세요`;
+          }
+          const ping = await fetch(`${SUPABASE_URL}/auth/v1/health`, {
+            headers: { apikey: SUPABASE_ANON_KEY },
+            signal: AbortSignal.timeout(4000),
+          });
+          if (ping.ok) {
+            ready = true;
+            isServerWarm = true;
+            break;
+          }
+        } catch (err) {
+          console.warn(`[Auth] 웜업 대기 중 (${attempt}/3):`, err.message);
+        }
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+
+    if (hintEl) hintEl.textContent = '🚀 Google 로그인으로 이동합니다...';
+
+    // Google OAuth 로그인 진행
+    const { error } = await supabaseClient.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: REDIRECT_URL },
+    });
+    if (error) throw error;
+  } catch (error) {
+    console.error('로그인 에러:', error);
+    showToast('⚠️ 로그인 연결 실패: ' + (error.message || '잠시 후 다시 시도해주세요.'), 'error');
+    if (btn) btn.disabled = false;
+    if (textEl) textEl.textContent = 'Google로 로그인';
+    if (hintEl) {
+      hintEl.textContent = '⚠️ 일시적 연결 지연입니다. 다시 눌러주세요.';
+    }
+  }
 }
 
 async function signOut() {
