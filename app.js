@@ -43,6 +43,7 @@ let isArchiveOpen   = false;      // 아코디언 펼침 여부
 let projects          = [];       // 사업 목록
 let projectsAvailable = false;    // projects 테이블을 쓸 수 있는지 (SQL 실행 전이면 false → 사업 기능 숨김)
 let projectFilter     = 'ALL';    // 'ALL'(전체) | 'NONE'(미분류) | 사업 id
+let projectDescAvailable = true;  // projects.description 컬럼을 쓸 수 있는지 (없으면 설명 칸 숨김)
 
 // ── 캘린더 플래너 상태 ──
 let calViewMode          = 'month';  // 'month' | 'week'
@@ -239,11 +240,12 @@ async function upsertTasksToDB(taskList) {
 
 function dbToProject(row) {
   return {
-    id:        row.id,
-    name:      row.name,
-    color:     row.color || '#6b7280',
-    sortOrder: row.sort_order || 0,
-    createdAt: row.created_at,
+    id:          row.id,
+    name:        row.name,
+    color:       row.color || '#6b7280',
+    description: row.description || '', // 이 사업이 하는 일 (텔레그램 비서가 자동 분류할 때 참고)
+    sortOrder:   row.sort_order || 0,
+    createdAt:   row.created_at,
   };
 }
 
@@ -265,6 +267,8 @@ async function fetchProjectsFromDB() {
       return [];
     }
     projectsAvailable = true;
+    // description 컬럼이 아직 없으면(SQL 실행 전) 설명 칸만 숨깁니다. 사업이 하나도 없으면 있다고 보고 진행합니다.
+    projectDescAvailable = !data || data.length === 0 || ('description' in data[0]);
     return (data || []).map(dbToProject);
   } catch (e) {
     projectsAvailable = false;
@@ -288,8 +292,9 @@ async function insertProjectToDB(project) {
 
 async function updateProjectInDB(projectId, fields) {
   const dbFields = {};
-  if (fields.name  !== undefined) dbFields.name  = fields.name;
-  if (fields.color !== undefined) dbFields.color = fields.color;
+  if (fields.name        !== undefined) dbFields.name        = fields.name;
+  if (fields.color       !== undefined) dbFields.color       = fields.color;
+  if (fields.description !== undefined) dbFields.description = fields.description;
   const { error } = await supabaseClient
     .from('projects')
     .update(dbFields)
@@ -1985,6 +1990,7 @@ function launchConfetti() {
 const PROJECT_COLORS = ['#7c3aed', '#059669', '#db2777', '#ea580c', '#0d9488', '#4f46e5', '#65a30d', '#475569'];
 const PROJECT_FILTER_KEY = 'eisenhower_project_filter';
 const PROJECT_NAME_MAX = 40;
+const PROJECT_DESC_MAX = 500;
 
 function getProject(projectId) {
   if (!projectId) return null;
@@ -2177,11 +2183,12 @@ async function addProject() {
   if (isProjectNameTaken(name)) { showToast('⚠️ 같은 이름의 사업이 이미 있어요.', 'warning'); return; }
 
   const project = {
-    id:        generateId(),
+    id:          generateId(),
     name,
-    color:     nextProjectColor(),
-    sortOrder: projects.reduce((max, p) => Math.max(max, p.sortOrder), -1) + 1,
-    createdAt: new Date().toISOString(),
+    color:       nextProjectColor(),
+    description: '',
+    sortOrder:   projects.reduce((max, p) => Math.max(max, p.sortOrder), -1) + 1,
+    createdAt:   new Date().toISOString(),
   };
   projects.push(project);
   inputEl.value = '';
@@ -2200,21 +2207,28 @@ async function addProject() {
   }
 }
 
-async function updateProject(projectId, fields) {
+/**
+ * 사업 정보 수정. 성공하면 true.
+ * rerenderModal=false 이면 사업 관리 창의 목록을 다시 그리지 않습니다.
+ * (입력 칸에서 다른 칸으로 옮겨 갈 때 목록을 다시 그리면 방금 누른 칸의 커서가 사라지기 때문)
+ */
+async function updateProject(projectId, fields, { rerenderModal = true } = {}) {
   const project = getProject(projectId);
-  if (!project) return;
+  if (!project) return false;
   const prev = { ...project };
   Object.assign(project, fields);
   renderAll();
-  renderProjectModal();
+  if (rerenderModal) renderProjectModal();
 
   try {
     await updateProjectInDB(projectId, fields);
+    return true;
   } catch (e) {
     Object.assign(project, prev);
     renderAll();
-    renderProjectModal();
+    if (rerenderModal) renderProjectModal();
     showToast('⚠️ 사업 저장 실패.', 'error');
+    return false;
   }
 }
 
@@ -2227,11 +2241,20 @@ async function renameProject(projectId, rawName) {
     showToast(!name ? '⚠️ 사업 이름을 비워둘 수 없어요.'
       : name.length > PROJECT_NAME_MAX ? `⚠️ 사업 이름은 ${PROJECT_NAME_MAX}자까지 입력할 수 있어요.`
       : '⚠️ 같은 이름의 사업이 이미 있어요.', 'warning');
-    renderProjectModal(); // 입력 칸을 원래 이름으로 되돌림
-    return;
+    return; // 입력 칸은 부른 쪽에서 원래 이름으로 되돌립니다.
   }
-  await updateProject(projectId, { name });
-  showToast('💾 사업 이름이 변경되었습니다.');
+  const saved = await updateProject(projectId, { name }, { rerenderModal: false });
+  if (saved) showToast('💾 사업 이름이 변경되었습니다.');
+}
+
+/** 사업 설명 저장 (텔레그램 비서가 할 일을 자동으로 분류할 때 참고하는 글) */
+async function saveProjectDescription(projectId, rawText) {
+  const project = getProject(projectId);
+  if (!project) return;
+  const description = (rawText || '').trim().slice(0, PROJECT_DESC_MAX);
+  if (description === project.description) return;
+  const saved = await updateProject(projectId, { description }, { rerenderModal: false });
+  if (saved) showToast('💾 사업 설명이 저장되었습니다.');
 }
 
 async function cycleProjectColor(projectId) {
@@ -2297,18 +2320,41 @@ function renderProjectModal() {
     const openCount = tasks.filter((t) => t.projectId === p.id && !t.completed).length;
     const row = document.createElement('div');
     row.className = 'project-row';
+    const descHtml = projectDescAvailable
+      ? `<textarea class="project-desc-input" rows="2" maxlength="${PROJECT_DESC_MAX}" placeholder="이 사업이 하는 일, 자주 나오는 단어를 적어두면 텔레그램 비서가 알아서 분류해요.">${escapeHtml(p.description)}</textarea>`
+      : '';
     row.innerHTML = `
-      <button type="button" class="project-color-btn" style="background-color:${safeColor(p.color)}" title="눌러서 색상 바꾸기"></button>
-      <input type="text" class="project-name-input" value="${escapeHtml(p.name)}" maxlength="${PROJECT_NAME_MAX}" title="이름을 고친 뒤 Enter" />
-      <span class="text-[11px] text-gray-400 whitespace-nowrap flex-shrink-0">할 일 ${openCount}개</span>
-      <button type="button" class="project-del-btn" title="사업 삭제">🗑️</button>
+      <div class="project-row-main">
+        <button type="button" class="project-color-btn" style="background-color:${safeColor(p.color)}" title="눌러서 색상 바꾸기"></button>
+        <input type="text" class="project-name-input" value="${escapeHtml(p.name)}" maxlength="${PROJECT_NAME_MAX}" title="이름을 고친 뒤 Enter" />
+        <span class="text-[11px] text-gray-400 whitespace-nowrap flex-shrink-0">할 일 ${openCount}개</span>
+        <button type="button" class="project-del-btn" title="사업 삭제">🗑️</button>
+      </div>
+      ${descHtml}
     `;
+    const descEl = row.querySelector('.project-desc-input');
+    if (descEl) {
+      // 저장이 끝나면 칸의 내용을 실제 저장된 값으로 맞춥니다. (실패하면 이전 값으로 돌아감)
+      descEl.addEventListener('blur', async () => {
+        await saveProjectDescription(p.id, descEl.value);
+        const current = getProject(p.id);
+        if (current) descEl.value = current.description;
+      });
+      descEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.stopPropagation(); descEl.value = p.description; descEl.blur(); }
+      });
+    }
     const nameEl = row.querySelector('.project-name-input');
     nameEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); nameEl.blur(); }
       if (e.key === 'Escape') { e.stopPropagation(); nameEl.value = p.name; nameEl.blur(); }
     });
-    nameEl.addEventListener('blur', () => renameProject(p.id, nameEl.value));
+    // 저장이 끝나면 칸의 내용을 실제 이름으로 맞춥니다. (거부되거나 실패하면 이전 이름으로 돌아감)
+    nameEl.addEventListener('blur', async () => {
+      await renameProject(p.id, nameEl.value);
+      const current = getProject(p.id);
+      if (current) nameEl.value = current.name;
+    });
     row.querySelector('.project-color-btn').addEventListener('click', () => cycleProjectColor(p.id));
     row.querySelector('.project-del-btn').addEventListener('click', () => deleteProject(p.id));
     listEl.appendChild(row);

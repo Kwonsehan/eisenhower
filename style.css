@@ -514,14 +514,33 @@ button, select, input {
 
 /* 사업 관리 창의 한 줄 */
 .project-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   padding: 0.4rem 0.5rem;
   border: 1px solid #e5e7eb;
   border-radius: 0.75rem;
   background: white;
 }
+.project-row-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* 사업 설명 칸 (텔레그램 비서가 자동 분류할 때 참고) */
+.project-desc-input {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.4rem 0.55rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #374151;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.5rem;
+  background: #f9fafb;
+  resize: vertical;
+  min-height: 2.6rem;
+}
+.project-desc-input:focus { outline: none; border-color: #93c5fd; background: white; }
+.project-desc-input::placeholder { color: #9ca3af; }
 .project-color-btn {
   width: 22px;
   height: 22px;

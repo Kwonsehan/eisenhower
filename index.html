@@ -40,7 +40,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 
 <body class="bg-gray-100 min-h-screen font-sans">
@@ -613,7 +613,7 @@
       <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
         <div>
           <h2 class="text-base font-bold text-gray-800">🏢 사업 관리</h2>
-          <p class="text-[11px] text-gray-400 mt-0.5">색 동그라미를 누르면 색이 바뀌고, 이름은 바로 고칠 수 있어요.</p>
+          <p class="text-[11px] text-gray-400 mt-0.5">색 동그라미를 누르면 색이 바뀌어요. 이름과 설명은 칸에서 바로 고칠 수 있어요.</p>
         </div>
         <button id="project-modal-close" type="button" class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 transition-colors text-sm flex-shrink-0">✕</button>
       </div>
@@ -637,16 +637,16 @@
   <!-- 토스트 알림 -->
   <div id="toast" class="fixed bottom-5 right-5 bg-gray-800 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg opacity-0 translate-y-2 transition-all duration-300 pointer-events-none z-[60]">알림</div>
 
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 
   <!-- Service Worker 등록 -->
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=16')
+        navigator.serviceWorker.register('./sw.js?v=17')
           .then(reg => {
             reg.update();
-            console.log('[PWA] SW v16 갱신:', reg.scope);
+            console.log('[PWA] SW v17 갱신:', reg.scope);
           })
           .catch(err => console.warn('[PWA] SW 실패:', err));
       });
