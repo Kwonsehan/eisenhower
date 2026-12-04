@@ -40,7 +40,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="style.css?v=15" />
+  <link rel="stylesheet" href="style.css?v=16" />
 </head>
 
 <body class="bg-gray-100 min-h-screen font-sans">
@@ -130,6 +130,20 @@
     <main class="max-w-screen-xl mx-auto px-3 sm:px-4 py-4 sm:py-5">
 
       <!-- ══════════════════════════════════════════════════════════
+           🏢 사업 필터 바 (고른 사업의 할 일만 아래 화면 전체에 표시)
+           projects 테이블이 없으면 JS가 숨긴 채로 둡니다.
+      ══════════════════════════════════════════════════════════ -->
+      <section id="project-bar" class="hidden mb-4 bg-white rounded-2xl shadow-sm border border-gray-200 px-3 py-2.5">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-500 whitespace-nowrap flex-shrink-0">🏢 사업</span>
+          <div id="project-chips" class="project-chips-scroll flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto"></div>
+          <button id="btn-manage-projects" type="button" class="flex-shrink-0 text-xs text-gray-500 hover:text-blue-600 px-2 py-1 rounded-lg border border-gray-200 hover:border-blue-300 whitespace-nowrap font-medium transition-colors" title="사업 추가·이름 변경·삭제">
+            ⚙️ 관리
+          </button>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════
            [화면 1] 📋 매트릭스 뷰 (2×2 사분면 + 코칭 대시보드 + 아카이브)
       ══════════════════════════════════════════════════════════ -->
       <div id="view-matrix" class="space-y-4 sm:space-y-5">
@@ -137,17 +151,27 @@
         <!-- 빠른 추가 (모바일 최적화 그리드) -->
         <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 sm:p-4">
           <h2 class="text-xs sm:text-sm font-semibold text-gray-500 mb-2.5 uppercase tracking-wide">⚡ 빠른 추가</h2>
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-            
+          <!-- 칸 너비(col-span)는 사업 선택 칸이 보이는지에 따라 app.js의 QUICK_ADD_LAYOUT이 바꿔 줍니다.
+               아래 class는 사업이 없을 때의 기본 배치입니다. -->
+          <div class="grid grid-cols-12 gap-2.5 items-end">
+
             <!-- 1. 제목 (모바일 전체 너비) -->
-            <div class="sm:col-span-5">
+            <div id="input-title-wrap" class="col-span-12 sm:col-span-5">
               <label class="text-[11px] sm:text-xs text-gray-500 mb-1 block">할 일 제목 *</label>
               <input type="text" id="input-title" placeholder="할 일을 입력하세요..."
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
             </div>
 
+            <!-- 1-2. 사업 (등록된 사업이 있을 때만 표시 · 모바일 전체 너비) -->
+            <div id="input-project-wrap" class="hidden col-span-12 sm:col-span-4 lg:col-span-2">
+              <label class="text-[11px] sm:text-xs text-gray-500 mb-1 block">사업</label>
+              <select id="input-project" class="w-full px-2.5 py-2 border border-gray-300 rounded-lg text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
+                <option value="">미분류</option>
+              </select>
+            </div>
+
             <!-- 2. 사분면 (모바일 절반) -->
-            <div class="col-span-6 sm:col-span-3">
+            <div id="input-quadrant-wrap" class="col-span-6 sm:col-span-3">
               <label class="text-[11px] sm:text-xs text-gray-500 mb-1 block">사분면</label>
               <select id="input-quadrant" class="w-full px-2.5 py-2 border border-gray-300 rounded-lg text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
                 <option value="Q1">Q1 🔴 긴급+중요</option>
@@ -158,13 +182,13 @@
             </div>
 
             <!-- 3. 마감일 (모바일 절반) -->
-            <div class="col-span-6 sm:col-span-2">
+            <div id="input-due-wrap" class="col-span-6 sm:col-span-2">
               <label class="text-[11px] sm:text-xs text-gray-500 mb-1 block">마감일 (기한)</label>
               <input type="date" id="input-due" class="w-full px-2 py-2 border border-gray-300 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
             </div>
 
             <!-- 4. 토글 + 추가 버튼 (모바일 한 줄에 양쪽 정렬) -->
-            <div class="col-span-12 sm:col-span-2 flex items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0">
+            <div id="input-actions-wrap" class="col-span-12 sm:col-span-2 flex items-center justify-between sm:justify-end gap-2 pt-1 sm:pt-0">
               <div class="flex gap-2.5 items-center">
                 <label class="flex items-center gap-1 cursor-pointer select-none text-xs text-gray-600">
                   <input type="checkbox" id="toggle-urgent" class="w-3.5 h-3.5 accent-orange-500" />
@@ -513,6 +537,13 @@
           <option value="Q4">Q4 ⚪ 제거 대상</option>
         </select>
       </div>
+      <!-- 사업 (등록된 사업이 있을 때만 표시) -->
+      <div id="detail-project-wrap" class="hidden">
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5 block">🏢 사업</label>
+        <select id="detail-project" class="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white">
+          <option value="">미분류</option>
+        </select>
+      </div>
       <!-- 마감일 vs 캘린더 실행 예정일 2가지 분리 제공 -->
       <div class="grid grid-cols-2 gap-2">
         <div>
@@ -574,19 +605,48 @@
   </aside>
 
 
+  <!-- ============================================================
+       🏢 사업 관리 창 (추가 · 이름 변경 · 색상 변경 · 삭제)
+  ============================================================ -->
+  <div id="project-modal" class="hidden fixed inset-0 z-[55] bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <div>
+          <h2 class="text-base font-bold text-gray-800">🏢 사업 관리</h2>
+          <p class="text-[11px] text-gray-400 mt-0.5">색 동그라미를 누르면 색이 바뀌고, 이름은 바로 고칠 수 있어요.</p>
+        </div>
+        <button id="project-modal-close" type="button" class="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 transition-colors text-sm flex-shrink-0">✕</button>
+      </div>
+
+      <div id="project-list" class="flex-1 overflow-y-auto px-5 py-3 space-y-2">
+        <!-- JS 동적 렌더링 -->
+      </div>
+
+      <div class="px-5 py-4 border-t border-gray-100 bg-gray-50 rounded-b-2xl space-y-2.5">
+        <div class="flex items-center gap-2">
+          <input type="text" id="project-new-name" maxlength="40" placeholder="새 사업 이름 (Enter로 추가)"
+            class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
+          <button id="project-add-btn" type="button" class="px-3.5 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 active:scale-95 transition-all whitespace-nowrap">+ 추가</button>
+        </div>
+        <button id="project-modal-done" type="button" class="w-full py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors">닫기</button>
+      </div>
+    </div>
+  </div>
+
+
   <!-- 토스트 알림 -->
   <div id="toast" class="fixed bottom-5 right-5 bg-gray-800 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg opacity-0 translate-y-2 transition-all duration-300 pointer-events-none z-[60]">알림</div>
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 
   <!-- Service Worker 등록 -->
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=15')
+        navigator.serviceWorker.register('./sw.js?v=16')
           .then(reg => {
             reg.update();
-            console.log('[PWA] SW v15 갱신:', reg.scope);
+            console.log('[PWA] SW v16 갱신:', reg.scope);
           })
           .catch(err => console.warn('[PWA] SW 실패:', err));
       });

@@ -441,3 +441,117 @@ button, select, input {
 
 
 
+
+
+/* ============================================================
+   🏢 사업(프로젝트) 분류
+============================================================ */
+
+/* 사업 색 점 (필터 칩, 카드 뱃지, 캘린더 칩에서 공통 사용) */
+.project-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+
+/* 할 일 카드에 붙는 사업 이름 뱃지 (색은 JS가 사업 색으로 지정) */
+.project-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.05rem 0.45rem;
+  border-radius: 99px;
+  border: 1px solid transparent;
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 상단 사업 필터 바: 칩이 많으면 좌우로 밀어서 봅니다 */
+.project-chips-scroll {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.project-chips-scroll::-webkit-scrollbar { display: none; }
+
+.project-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #4b5563;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 99px;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.project-chip:hover { background: #e5e7eb; }
+.project-chip.active {
+  color: white;
+  background: #2563eb;
+  border-color: #2563eb;
+}
+.project-chip-count {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0 0.35rem;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.08);
+}
+.project-chip.active .project-chip-count { background: rgba(255, 255, 255, 0.25); }
+
+/* 캘린더 칩 안의 사업 점은 제목과 살짝 띄웁니다 */
+.cal-task-chip .project-dot { margin-right: 3px; }
+
+/* 사업 관리 창의 한 줄 */
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  background: white;
+}
+.project-color-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  flex-shrink: 0;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #d1d5db;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.project-color-btn:hover { transform: scale(1.12); }
+.project-name-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #1f2937;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+}
+.project-name-input:hover { border-color: #e5e7eb; }
+.project-name-input:focus { outline: none; border-color: #93c5fd; background: white; }
+.project-del-btn {
+  flex-shrink: 0;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.8rem;
+  color: #9ca3af;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s, color 0.15s;
+}
+.project-del-btn:hover { color: #ef4444; background: #fef2f2; }

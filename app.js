@@ -39,6 +39,11 @@ let openPanelTaskId = null;       // 열린 상세 패널 ID
 let q2Chart         = null;       // Chart.js 인스턴스
 let isArchiveOpen   = false;      // 아코디언 펼침 여부
 
+// ── 사업(프로젝트) 분류 상태 ──
+let projects          = [];       // 사업 목록
+let projectsAvailable = false;    // projects 테이블을 쓸 수 있는지 (SQL 실행 전이면 false → 사업 기능 숨김)
+let projectFilter     = 'ALL';    // 'ALL'(전체) | 'NONE'(미분류) | 사업 id
+
 // ── 캘린더 플래너 상태 ──
 let calViewMode          = 'month';  // 'month' | 'week'
 let calBaseDate          = new Date();
@@ -141,6 +146,7 @@ function dbToTask(row) {
     quadrant:      row.quadrant,
     dueDate:       row.due_date       || null, // 마감일 (데드라인)
     scheduledDate: row.scheduled_date || null, // 실행 예정일 (캘린더 배정 날짜)
+    projectId:     row.project_id     || null, // 소속 사업 (없으면 미분류)
     memo:          row.memo           || '',
     subtasks:      Array.isArray(row.subtasks) ? row.subtasks : [], // 미니 체크리스트 세부 단계
     completed:     row.completed,
@@ -165,6 +171,10 @@ function taskToDb(task) {
   // 캘린더 실행일이 배정되었을 때만 전송
   if (task.scheduledDate) {
     row.scheduled_date = task.scheduledDate;
+  }
+  // 사업 분류를 쓸 수 있을 때만 전송 (project_id 컬럼이 아직 없으면 보내지 않음)
+  if (projectsAvailable) {
+    row.project_id = task.projectId || null;
   }
   return row;
 }
@@ -196,6 +206,7 @@ async function updateTaskInDB(taskId, fields) {
   if (fields.quadrant      !== undefined) dbFields.quadrant       = fields.quadrant;
   if (fields.dueDate       !== undefined) dbFields.due_date       = fields.dueDate;
   if (fields.scheduledDate !== undefined) dbFields.scheduled_date = fields.scheduledDate;
+  if (fields.projectId     !== undefined && projectsAvailable) dbFields.project_id = fields.projectId;
   if (fields.memo          !== undefined) dbFields.memo           = fields.memo;
   if (fields.subtasks      !== undefined) dbFields.subtasks       = fields.subtasks;
   if (fields.completed     !== undefined) dbFields.completed      = fields.completed;
@@ -221,6 +232,76 @@ async function upsertTasksToDB(taskList) {
   const { error } = await supabaseClient
     .from('tasks')
     .upsert(rows, { onConflict: 'id' });
+  if (error) throw error;
+}
+
+// ── 사업(프로젝트) CRUD ──
+
+function dbToProject(row) {
+  return {
+    id:        row.id,
+    name:      row.name,
+    color:     row.color || '#6b7280',
+    sortOrder: row.sort_order || 0,
+    createdAt: row.created_at,
+  };
+}
+
+/**
+ * 사업 목록을 불러옵니다.
+ * projects 테이블이 아직 없으면(SQL 실행 전) 오류 대신 빈 목록을 돌려주고
+ * 사업 분류 기능을 화면에서 숨깁니다. 기존 기능은 그대로 동작합니다.
+ */
+async function fetchProjectsFromDB() {
+  try {
+    const { data, error } = await supabaseClient
+      .from('projects')
+      .select('*')
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true });
+    if (error) {
+      console.warn('projects 테이블 조회 실패(사업 분류 기능 숨김):', error.message);
+      projectsAvailable = false;
+      return [];
+    }
+    projectsAvailable = true;
+    return (data || []).map(dbToProject);
+  } catch (e) {
+    projectsAvailable = false;
+    return [];
+  }
+}
+
+async function insertProjectToDB(project) {
+  const { error } = await supabaseClient
+    .from('projects')
+    .insert([{
+      id:         project.id,
+      user_id:    currentUser.id,
+      name:       project.name,
+      color:      project.color,
+      sort_order: project.sortOrder,
+      created_at: project.createdAt,
+    }]);
+  if (error) throw error;
+}
+
+async function updateProjectInDB(projectId, fields) {
+  const dbFields = {};
+  if (fields.name  !== undefined) dbFields.name  = fields.name;
+  if (fields.color !== undefined) dbFields.color = fields.color;
+  const { error } = await supabaseClient
+    .from('projects')
+    .update(dbFields)
+    .eq('id', projectId);
+  if (error) throw error;
+}
+
+async function deleteProjectFromDB(projectId) {
+  const { error } = await supabaseClient
+    .from('projects')
+    .delete()
+    .eq('id', projectId);
   if (error) throw error;
 }
 
@@ -359,12 +440,15 @@ function showLoadingScreen() {
 async function loadAndRender() {
   showLoadingScreen();
   try {
-    const [fetchedTasks, fetchedRewards] = await Promise.all([
+    const [fetchedTasks, fetchedRewards, fetchedProjects] = await Promise.all([
       fetchTasksFromDB(),
       fetchRewardsFromDB(),
+      fetchProjectsFromDB(),
     ]);
-    tasks   = fetchedTasks;
-    rewards = fetchedRewards;
+    tasks    = fetchedTasks;
+    rewards  = fetchedRewards;
+    projects = fetchedProjects;
+    restoreProjectFilter();
     showApp();
     renderAll();
   } catch (e) {
@@ -417,6 +501,7 @@ function createTaskCard(task) {
       <div class="flex-1 min-w-0 cursor-pointer" data-open-panel>
         <p class="task-title text-sm font-medium text-gray-800 leading-snug break-words">${escapeHtml(task.title)}</p>
         <div class="mt-1 flex flex-wrap gap-1 items-center">
+          ${projectBadgeHtml(task)}
           ${imminentBadgeHtml}
           ${dueBadgeHtml}
           ${scheduledHtml}
@@ -451,13 +536,18 @@ async function escalateAllImminentToQ1(imminentList) {
 }
 
 function renderAll() {
+  // 0) 사업 필터 바 & 사업 선택 목록 (선택된 사업에 따라 아래 화면 전체가 걸러집니다)
+  renderProjectBar();
+  renderProjectSelects();
+  const shownTasks = visibleTasks();
+
   // 1) 2x2 매트릭스 렌더링
   ['Q1', 'Q2', 'Q3', 'Q4'].forEach((q) => {
     const listEl = document.getElementById(`list-${q}`);
     listEl.innerHTML = '';
     // [사분면 핵심 개선] 완료된 작업(!t.completed)만 사분면에 남깁니다.
     // 완료된 작업은 하단의 [지난 완료 기록 보관소]로 자동 이동되어 사분면을 깨끗하게 유지합니다.
-    const qTasks = tasks.filter((t) => t.quadrant === q && !t.completed);
+    const qTasks = shownTasks.filter((t) => t.quadrant === q && !t.completed);
 
     // Q2 마감 임박 알림 스마트 배너 (아직 미완료된 Q2 작업 중 마감 임박 대상)
     if (q === 'Q2') {
@@ -523,6 +613,7 @@ async function addTask() {
     quadrant:      document.getElementById('input-quadrant').value,
     dueDate:       document.getElementById('input-due').value || null,
     scheduledDate: null,
+    projectId:     projectsAvailable ? (document.getElementById('input-project').value || null) : null,
     memo:          '',
     subtasks:      [], // 미니 체크리스트 초기값
     completed:     false,
@@ -540,7 +631,10 @@ async function addTask() {
 
   try {
     await insertTaskToDB(newTask);
-    showToast(`✅ "${title}" 추가되었습니다.`);
+    // 다른 사업으로 추가해서 지금 보는 화면에 안 나타나는 경우를 알려줍니다.
+    showToast(matchesProjectFilter(newTask)
+      ? `✅ "${title}" 추가되었습니다.`
+      : `✅ "${title}" 추가됨 (지금 보는 사업과 달라 이 화면에는 안 보여요)`);
   } catch (e) {
     tasks = tasks.filter((t) => t.id !== newTask.id);
     renderAll();
@@ -820,12 +914,13 @@ function updateDashboard() {
 }
 
 function getFilteredTasksForDashboard() {
+  const shownTasks = visibleTasks();
   if (dashboardTab === 'daily') {
     const today = getTodayStr();
-    return tasks.filter((t) => t.createdAt.slice(0, 10) === today || (t.completedAt && t.completedAt.slice(0, 10) === today));
+    return shownTasks.filter((t) => t.createdAt.slice(0, 10) === today || (t.completedAt && t.completedAt.slice(0, 10) === today));
   }
   const { start, end } = getWeekRange();
-  return tasks.filter((t) => {
+  return shownTasks.filter((t) => {
     const cDate = t.createdAt.slice(0, 10);
     const dDate = t.completedAt ? t.completedAt.slice(0, 10) : '';
     return (cDate >= start && cDate <= end) || (dDate >= start && dDate <= end);
@@ -890,7 +985,7 @@ function updateQ2Chart(filteredTasks) {
 
 /** 지난 완료 기록 보관소 렌더링 */
 function renderCompletedArchive() {
-  const completedTasks = tasks
+  const completedTasks = visibleTasks()
     .filter((t) => t.completed && t.completedAt)
     .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
 
@@ -923,6 +1018,7 @@ function renderCompletedArchive() {
             <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold flex-shrink-0">
               ${QUADRANT_INFO[t.quadrant].label.split(' ')[0]}
             </span>
+            ${projectBadgeHtml(t)}
           </div>
           <div class="flex items-center gap-2 text-xs text-gray-400 mt-1 flex-wrap">
             <span>✅ ${formatCompletedAt(t.completedAt)} 완료</span>
@@ -971,16 +1067,18 @@ function renderCompletedArchive() {
 
 /** 완료된 기록 전체 일괄 영구 삭제 */
 async function clearCompletedArchive() {
-  const completedTasks = tasks.filter((t) => t.completed);
+  // 사업 필터가 켜져 있으면 지금 화면에 보이는 사업의 완료 기록만 지웁니다.
+  const completedTasks = visibleTasks().filter((t) => t.completed);
   if (completedTasks.length === 0) return;
 
   const count = completedTasks.length;
-  if (!confirm(`완료된 기록 ${count}건을 모두 영구 삭제하시겠습니까?\n삭제된 기록은 복구할 수 없습니다.`)) {
+  const scopeLabel = projectFilter === 'ALL' ? '' : `[${projectFilterLabel()}] `;
+  if (!confirm(`${scopeLabel}완료된 기록 ${count}건을 모두 영구 삭제하시겠습니까?\n삭제된 기록은 복구할 수 없습니다.`)) {
     return;
   }
 
   const idsToDelete = completedTasks.map((t) => t.id);
-  tasks = tasks.filter((t) => !t.completed);
+  tasks = tasks.filter((t) => !idsToDelete.includes(t.id));
   renderAll();
 
   try {
@@ -1051,8 +1149,8 @@ function renderCalendarDrawer() {
   const drawerListEl = document.getElementById('cal-drawer-list');
   const countEl      = document.getElementById('cal-drawer-count');
 
-  // 미완료 작업들을 사분면 필터에 맞게 분류
-  let drawerTasks = tasks.filter((t) => !t.completed);
+  // 미완료 작업들을 사업 필터 + 사분면 필터에 맞게 분류
+  let drawerTasks = visibleTasks().filter((t) => !t.completed);
   if (calFilterQuadrant !== 'ALL') {
     drawerTasks = drawerTasks.filter((t) => t.quadrant === calFilterQuadrant);
   }
@@ -1096,6 +1194,7 @@ function renderCalendarDrawer() {
         <div class="min-w-0 flex-1">
           <p class="text-xs font-semibold text-gray-800 break-words leading-tight">${escapeHtml(task.title)}</p>
           <div class="mt-1 flex flex-wrap gap-1 items-center">
+            ${projectBadgeHtml(task)}
             ${dueHtml}
             ${schedHtml}
             ${subtaskBadge}
@@ -1195,7 +1294,7 @@ function renderCalendarMonth() {
     const chipsContainer = cell.querySelector('.cal-chips-container');
 
     // 해당 날짜에 실행 배정(scheduledDate)된 작업들
-    const cellTasks = tasks.filter((t) => t.scheduledDate === cellDate);
+    const cellTasks = visibleTasks().filter((t) => t.scheduledDate === cellDate);
     cellTasks.forEach((task) => {
       const chip = createCalendarChip(task);
       chipsContainer.appendChild(chip);
@@ -1255,7 +1354,7 @@ function renderCalendarWeek() {
     const colDate = col.dataset.date;
     const contentEl = col.querySelector('.cal-week-content');
 
-    const colTasks = tasks.filter((t) => t.scheduledDate === colDate);
+    const colTasks = visibleTasks().filter((t) => t.scheduledDate === colDate);
     colTasks.forEach((task) => {
       const chip = createCalendarChip(task);
       contentEl.appendChild(chip);
@@ -1294,6 +1393,7 @@ function createCalendarChip(task) {
 
   chip.innerHTML = `
     <input type="checkbox" class="task-check mr-1" ${task.completed ? 'checked' : ''} title="완료 처리" />
+    ${projectDotHtml(task)}
     <span class="chip-title">${escapeHtml(task.title)}</span>
     ${dueTagHtml}
     ${subtaskTagHtml}
@@ -1539,6 +1639,8 @@ function openDetailPanel(taskId) {
   document.getElementById('detail-due').value       = task.dueDate || '';
   document.getElementById('detail-scheduled').value = task.scheduledDate || '';
   document.getElementById('detail-memo').value      = task.memo || '';
+  // 삭제된 사업을 가리키고 있으면 미분류로 표시
+  document.getElementById('detail-project').value   = getProject(task.projectId) ? task.projectId : '';
 
   // 서브태스크 복제 및 렌더링
   currentEditingSubtasks = Array.isArray(task.subtasks)
@@ -1577,14 +1679,18 @@ async function saveDetailPanel() {
   const newTitle = document.getElementById('detail-title').value.trim();
   if (!newTitle) { showToast('⚠️ 제목을 입력해주세요.', 'warning'); return; }
 
-  await updateTask(openPanelTaskId, {
+  const fields = {
     title:         newTitle,
     quadrant:      document.getElementById('detail-quadrant').value,
     dueDate:       document.getElementById('detail-due').value || null,
     scheduledDate: document.getElementById('detail-scheduled').value || null,
     subtasks:      currentEditingSubtasks, // 세부 체크리스트 저장
     memo:          document.getElementById('detail-memo').value.trim(),
-  });
+  };
+  if (projectsAvailable) {
+    fields.projectId = document.getElementById('detail-project').value || null;
+  }
+  await updateTask(openPanelTaskId, fields);
 
   closeDetailPanel();
   showToast('💾 저장되었습니다.');
@@ -1869,6 +1975,364 @@ function launchConfetti() {
 
 
 /* ============================================================
+   14-2. 🏢 사업(프로젝트) 분류
+   - 상단 사업 필터 바: 고른 사업의 할 일만 매트릭스·캘린더·통계·보관소에 표시
+   - 빠른 추가 / 상세 패널의 사업 선택
+   - 사업 관리 창: 추가, 이름 변경, 색상 변경, 삭제
+============================================================ */
+
+// 사분면 색(빨강·파랑·노랑·회색)과 겹치지 않는 사업 색상 팔레트
+const PROJECT_COLORS = ['#7c3aed', '#059669', '#db2777', '#ea580c', '#0d9488', '#4f46e5', '#65a30d', '#475569'];
+const PROJECT_FILTER_KEY = 'eisenhower_project_filter';
+const PROJECT_NAME_MAX = 40;
+
+function getProject(projectId) {
+  if (!projectId) return null;
+  return projects.find((p) => p.id === projectId) || null;
+}
+
+/** DB에서 온 색상 값이 #RRGGBB 형식일 때만 그대로 쓰고, 아니면 회색으로 대체 */
+function safeColor(color) {
+  return /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#6b7280';
+}
+
+/** 할 일이 현재 사업 필터에 해당하는지 */
+function matchesProjectFilter(task) {
+  if (projectFilter === 'ALL') return true;
+  if (projectFilter === 'NONE') return !getProject(task.projectId);
+  return task.projectId === projectFilter;
+}
+
+/** 현재 사업 필터를 적용한 할 일 목록 */
+function visibleTasks() {
+  return projectFilter === 'ALL' ? tasks : tasks.filter(matchesProjectFilter);
+}
+
+function projectFilterLabel() {
+  if (projectFilter === 'ALL') return '전체';
+  if (projectFilter === 'NONE') return '미분류';
+  const p = getProject(projectFilter);
+  return p ? p.name : '전체';
+}
+
+/** 카드에 붙는 사업 이름 뱃지 */
+function projectBadgeHtml(task) {
+  const p = getProject(task.projectId);
+  if (!p) return '';
+  const c = safeColor(p.color);
+  return `<span class="project-badge" style="color:${c};background-color:${c}1a;border-color:${c}40"><span class="project-dot" style="background-color:${c}"></span>${escapeHtml(p.name)}</span>`;
+}
+
+/** 캘린더 칩처럼 좁은 곳에 붙는 사업 색 점 */
+function projectDotHtml(task) {
+  const p = getProject(task.projectId);
+  if (!p) return '';
+  return `<span class="project-dot" style="background-color:${safeColor(p.color)}" title="${escapeHtml(p.name)}"></span>`;
+}
+
+/** 저장해 둔 사업 필터를 복원 (없어진 사업이면 전체로) */
+function restoreProjectFilter() {
+  let saved = 'ALL';
+  try { saved = localStorage.getItem(PROJECT_FILTER_KEY) || 'ALL'; } catch (e) {}
+  const valid = projectsAvailable && (saved === 'ALL' || saved === 'NONE' || getProject(saved));
+  projectFilter = valid ? saved : 'ALL';
+}
+
+function setProjectFilter(value) {
+  projectFilter = value;
+  try { localStorage.setItem(PROJECT_FILTER_KEY, value); } catch (e) {}
+  // 특정 사업을 보고 있으면 빠른 추가의 사업도 그 사업으로 맞춰 줍니다.
+  const inputEl = document.getElementById('input-project');
+  if (inputEl) inputEl.dataset.pending = (value === 'ALL' || value === 'NONE') ? '' : value;
+  renderAll();
+}
+
+/** 상단 사업 필터 바 */
+function renderProjectBar() {
+  const barEl   = document.getElementById('project-bar');
+  const chipsEl = document.getElementById('project-chips');
+  if (!barEl || !chipsEl) return;
+
+  barEl.classList.toggle('hidden', !projectsAvailable);
+  if (!projectsAvailable) return;
+
+  if (projects.length === 0) {
+    chipsEl.innerHTML = `<span class="text-xs text-gray-400 py-1">사업을 등록하면 할 일을 사업별로 나눠 볼 수 있어요. 오른쪽 <strong>관리</strong>에서 추가하세요.</span>`;
+    return;
+  }
+
+  const openTasks = tasks.filter((t) => !t.completed);
+  const chips = [
+    { value: 'ALL', label: '전체', color: null, count: openTasks.length },
+    ...projects.map((p) => ({
+      value: p.id,
+      label: p.name,
+      color: safeColor(p.color),
+      count: openTasks.filter((t) => t.projectId === p.id).length,
+    })),
+    { value: 'NONE', label: '미분류', color: null, count: openTasks.filter((t) => !getProject(t.projectId)).length },
+  ];
+
+  chipsEl.innerHTML = '';
+  chips.forEach((chip) => {
+    const btn = document.createElement('button');
+    const active = (projectFilter === chip.value);
+    btn.type = 'button';
+    btn.className = `project-chip ${active ? 'active' : ''}`;
+    btn.dataset.value = chip.value;
+    if (active && chip.color) {
+      btn.style.backgroundColor = chip.color;
+      btn.style.borderColor = chip.color;
+    }
+    const dot = chip.color && !active
+      ? `<span class="project-dot" style="background-color:${chip.color}"></span>` : '';
+    btn.innerHTML = `${dot}<span>${escapeHtml(chip.label)}</span><span class="project-chip-count">${chip.count}</span>`;
+    btn.addEventListener('click', () => setProjectFilter(chip.value));
+    chipsEl.appendChild(btn);
+  });
+}
+
+/**
+ * 빠른 추가 칸들의 너비 배치 (12칸 기준).
+ * - without: 사업 선택 칸이 없을 때. 기존 한 줄 배치(제목 5 · 사분면 3 · 마감일 2 · 버튼 2)
+ * - with:    사업 선택 칸이 있을 때. 넓은 화면은 한 줄, 중간 화면은 두 줄로 나눕니다.
+ * 모바일은 두 경우 모두 제목 전체 너비, 사분면·마감일 절반씩입니다.
+ */
+const QUICK_ADD_LAYOUT = {
+  without: {
+    'input-title-wrap':    ['col-span-12', 'sm:col-span-5'],
+    'input-quadrant-wrap': ['col-span-6', 'sm:col-span-3'],
+    'input-due-wrap':      ['col-span-6', 'sm:col-span-2'],
+    'input-actions-wrap':  ['col-span-12', 'sm:col-span-2'],
+  },
+  with: {
+    'input-title-wrap':    ['col-span-12', 'sm:col-span-8', 'lg:col-span-4'],
+    'input-quadrant-wrap': ['col-span-6', 'sm:col-span-4', 'lg:col-span-2'],
+    'input-due-wrap':      ['col-span-6', 'sm:col-span-3', 'lg:col-span-2'],
+    'input-actions-wrap':  ['col-span-12', 'sm:col-span-5', 'lg:col-span-2'],
+  },
+};
+
+function applyQuickAddLayout(hasProjectField) {
+  const active = hasProjectField ? QUICK_ADD_LAYOUT.with : QUICK_ADD_LAYOUT.without;
+  const other  = hasProjectField ? QUICK_ADD_LAYOUT.without : QUICK_ADD_LAYOUT.with;
+  Object.keys(active).forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove(...other[id]);
+    el.classList.add(...active[id]);
+  });
+}
+
+/** 빠른 추가 / 상세 패널의 사업 선택 목록을 현재 사업 목록으로 갱신 */
+function renderProjectSelects() {
+  const wrapEl     = document.getElementById('input-project-wrap');
+  const detailWrap = document.getElementById('detail-project-wrap');
+  const show = projectsAvailable && projects.length > 0;
+
+  if (wrapEl)     wrapEl.classList.toggle('hidden', !show);
+  if (detailWrap) detailWrap.classList.toggle('hidden', !show);
+  applyQuickAddLayout(show);
+
+  const optionsHtml = `<option value="">미분류</option>` + projects
+    .map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
+    .join('');
+
+  ['input-project', 'detail-project'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    // 다시 그려도 고른 값이 유지되게 합니다. (필터를 바꾼 직후에는 그 사업으로 맞춤)
+    let wanted = el.value;
+    if (el.dataset.pending !== undefined) {
+      wanted = el.dataset.pending;
+      delete el.dataset.pending;
+    }
+    el.innerHTML = optionsHtml;
+    el.value = getProject(wanted) ? wanted : '';
+  });
+}
+
+// ── 사업 추가 / 수정 / 삭제 ──
+
+function normalizeProjectName(name) {
+  return (name || '').trim().replace(/\s+/g, ' ');
+}
+
+function isProjectNameTaken(name, exceptId) {
+  const lower = name.toLowerCase();
+  return projects.some((p) => p.id !== exceptId && p.name.toLowerCase() === lower);
+}
+
+/** 아직 쓰지 않은 색을 먼저 고르고, 다 썼으면 순서대로 돌려 씁니다. */
+function nextProjectColor() {
+  const used = projects.map((p) => p.color);
+  return PROJECT_COLORS.find((c) => !used.includes(c)) || PROJECT_COLORS[projects.length % PROJECT_COLORS.length];
+}
+
+async function addProject() {
+  const inputEl = document.getElementById('project-new-name');
+  const name = normalizeProjectName(inputEl.value);
+  if (!name) { showToast('⚠️ 사업 이름을 입력해주세요.', 'warning'); inputEl.focus(); return; }
+  if (name.length > PROJECT_NAME_MAX) { showToast(`⚠️ 사업 이름은 ${PROJECT_NAME_MAX}자까지 입력할 수 있어요.`, 'warning'); return; }
+  if (isProjectNameTaken(name)) { showToast('⚠️ 같은 이름의 사업이 이미 있어요.', 'warning'); return; }
+
+  const project = {
+    id:        generateId(),
+    name,
+    color:     nextProjectColor(),
+    sortOrder: projects.reduce((max, p) => Math.max(max, p.sortOrder), -1) + 1,
+    createdAt: new Date().toISOString(),
+  };
+  projects.push(project);
+  inputEl.value = '';
+  renderAll();
+  renderProjectModal();
+  inputEl.focus();
+
+  try {
+    await insertProjectToDB(project);
+    showToast(`🏢 "${name}" 사업이 추가되었습니다.`);
+  } catch (e) {
+    projects = projects.filter((p) => p.id !== project.id);
+    renderAll();
+    renderProjectModal();
+    showToast('⚠️ 사업 저장 실패. 인터넷 연결을 확인하세요.', 'error');
+  }
+}
+
+async function updateProject(projectId, fields) {
+  const project = getProject(projectId);
+  if (!project) return;
+  const prev = { ...project };
+  Object.assign(project, fields);
+  renderAll();
+  renderProjectModal();
+
+  try {
+    await updateProjectInDB(projectId, fields);
+  } catch (e) {
+    Object.assign(project, prev);
+    renderAll();
+    renderProjectModal();
+    showToast('⚠️ 사업 저장 실패.', 'error');
+  }
+}
+
+async function renameProject(projectId, rawName) {
+  const project = getProject(projectId);
+  if (!project) return;
+  const name = normalizeProjectName(rawName);
+  if (name === project.name) return;
+  if (!name || name.length > PROJECT_NAME_MAX || isProjectNameTaken(name, projectId)) {
+    showToast(!name ? '⚠️ 사업 이름을 비워둘 수 없어요.'
+      : name.length > PROJECT_NAME_MAX ? `⚠️ 사업 이름은 ${PROJECT_NAME_MAX}자까지 입력할 수 있어요.`
+      : '⚠️ 같은 이름의 사업이 이미 있어요.', 'warning');
+    renderProjectModal(); // 입력 칸을 원래 이름으로 되돌림
+    return;
+  }
+  await updateProject(projectId, { name });
+  showToast('💾 사업 이름이 변경되었습니다.');
+}
+
+async function cycleProjectColor(projectId) {
+  const project = getProject(projectId);
+  if (!project) return;
+  // 팔레트를 한 칸씩 돌되, 다른 사업이 쓰지 않는 색이 있으면 그 색을 먼저 고릅니다.
+  const idx = PROJECT_COLORS.indexOf(project.color);
+  const rotated = PROJECT_COLORS.map((_, i) => PROJECT_COLORS[(idx + 1 + i) % PROJECT_COLORS.length]);
+  const usedByOthers = projects.filter((p) => p.id !== projectId).map((p) => p.color);
+  const next = rotated.find((c) => c !== project.color && !usedByOthers.includes(c)) || rotated[0];
+  await updateProject(projectId, { color: next });
+}
+
+async function deleteProject(projectId) {
+  const project = getProject(projectId);
+  if (!project) return;
+  const affected = tasks.filter((t) => t.projectId === projectId);
+  const notice = affected.length > 0
+    ? `\n이 사업의 할 일 ${affected.length}개는 지워지지 않고 '미분류'로 바뀝니다.` : '';
+  if (!confirm(`"${project.name}" 사업을 삭제할까요?${notice}`)) return;
+
+  try {
+    // DB가 이 사업의 할 일들을 미분류(project_id = null)로 자동 변경합니다.
+    await deleteProjectFromDB(projectId);
+    projects = projects.filter((p) => p.id !== projectId);
+    affected.forEach((t) => { t.projectId = null; });
+    if (projectFilter === projectId) setProjectFilter('ALL'); else renderAll();
+    renderProjectModal();
+    showToast('🗑️ 사업이 삭제되었습니다.');
+  } catch (e) {
+    showToast('⚠️ 사업 삭제 실패.', 'error');
+  }
+}
+
+// ── 사업 관리 창 ──
+
+function openProjectModal() {
+  renderProjectModal();
+  document.getElementById('project-modal').classList.remove('hidden');
+  document.getElementById('project-new-name').focus();
+}
+
+function closeProjectModal() {
+  document.getElementById('project-modal').classList.add('hidden');
+}
+
+function isProjectModalOpen() {
+  const el = document.getElementById('project-modal');
+  return el && !el.classList.contains('hidden');
+}
+
+function renderProjectModal() {
+  const listEl = document.getElementById('project-list');
+  if (!listEl) return;
+
+  if (projects.length === 0) {
+    listEl.innerHTML = `<p class="text-xs text-gray-400 text-center py-5">아직 등록된 사업이 없습니다.<br>아래에서 첫 사업을 추가해보세요.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = '';
+  projects.forEach((p) => {
+    const openCount = tasks.filter((t) => t.projectId === p.id && !t.completed).length;
+    const row = document.createElement('div');
+    row.className = 'project-row';
+    row.innerHTML = `
+      <button type="button" class="project-color-btn" style="background-color:${safeColor(p.color)}" title="눌러서 색상 바꾸기"></button>
+      <input type="text" class="project-name-input" value="${escapeHtml(p.name)}" maxlength="${PROJECT_NAME_MAX}" title="이름을 고친 뒤 Enter" />
+      <span class="text-[11px] text-gray-400 whitespace-nowrap flex-shrink-0">할 일 ${openCount}개</span>
+      <button type="button" class="project-del-btn" title="사업 삭제">🗑️</button>
+    `;
+    const nameEl = row.querySelector('.project-name-input');
+    nameEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); nameEl.blur(); }
+      if (e.key === 'Escape') { e.stopPropagation(); nameEl.value = p.name; nameEl.blur(); }
+    });
+    nameEl.addEventListener('blur', () => renameProject(p.id, nameEl.value));
+    row.querySelector('.project-color-btn').addEventListener('click', () => cycleProjectColor(p.id));
+    row.querySelector('.project-del-btn').addEventListener('click', () => deleteProject(p.id));
+    listEl.appendChild(row);
+  });
+}
+
+function initProjects() {
+  document.getElementById('btn-manage-projects').addEventListener('click', openProjectModal);
+  document.getElementById('project-modal-close').addEventListener('click', closeProjectModal);
+  document.getElementById('project-modal-done').addEventListener('click', closeProjectModal);
+  document.getElementById('project-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'project-modal') closeProjectModal(); // 바깥 어두운 부분 클릭 시 닫기
+  });
+  document.getElementById('project-add-btn').addEventListener('click', addProject);
+  document.getElementById('project-new-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addProject(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isProjectModalOpen()) closeProjectModal();
+  });
+}
+
+
+/* ============================================================
    15. 토스트 알림
 ============================================================ */
 
@@ -1958,6 +2422,7 @@ document.addEventListener('DOMContentLoaded', () => {
       currentUser = null;
       tasks = [];
       rewards = [];
+      projects = [];
       showLoginScreen();
     }
   });
@@ -2025,6 +2490,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initDragAndDrop();
   initCalendarPlannerEvents();
   syncTogglesToQuadrant();
+  initProjects();
 
   console.log('🎯 아이젠하워 플래너 (드래그 앤 드롭 캘린더 & 선물 라운지) 준비 완료!');
 });
