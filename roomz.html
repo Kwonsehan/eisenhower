@@ -53,10 +53,16 @@
     .who { color: var(--muted); font-size: 13px; }
 
     /* 한눈에 보는 숫자 */
-    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
     .tile { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
     .tile .num { font-size: 26px; font-weight: 800; line-height: 1.1; }
-    .tile .lab { color: var(--muted); font-size: 13px; }
+    .tile .lab { font-size: 13px; font-weight: 600; }
+    .tile .sub { color: var(--muted); font-size: 11.5px; }
+    /* 담당별로 보기 */
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: 0 0 auto; }
+    .seg button { border: 0; background: var(--card); padding: 9px 12px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .seg button + button { border-left: 1px solid var(--line); }
+    .seg button.on { background: var(--accent); color: var(--accent-ink); }
     .tile.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--soft); }
     .tile.alert .num { color: var(--warn); }
 
@@ -78,15 +84,33 @@
     .tag.past { background: var(--line); color: var(--muted); }
     .list { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 
-    .row { display: grid; grid-template-columns: 150px 108px 128px 1fr 1fr auto; gap: 12px; align-items: center; padding: 11px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+    /* 바깥 줄: 이름 · 번호 · 입주 시기 · 문자 버튼 · 문자 보냄 여부(또는 진행 단계). 자세한 내용은 줄을 누르면 나옵니다. */
+    .row { display: grid; grid-template-columns: minmax(0, 1fr) 128px 96px 80px 168px 142px; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
     .row:first-child { border-top: 0; }
     .row:hover { background: var(--soft); }
-    .row .name { font-weight: 700; }
+    .row .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .row .name small { color: var(--muted); font-weight: 500; margin-left: 4px; }
     .row .phone a { color: inherit; text-decoration: none; }
-    .row .cond, .row .memo { font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: pre-line; }
-    .row .memo { color: var(--muted); }
+    .row .state { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .row .act { justify-self: end; }
+    .row a.btn { text-decoration: none; color: inherit; display: inline-block; text-align: center; }
+    /* 입주 시기: 즉시·한 달 이내는 중개사 담당(주황), 한 달 이후는 대표 담당(남색) */
+    .mv { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 3px 9px; white-space: nowrap; }
+    .mv-now, .mv-within { color: #c2410c; background: #ffedd5; }
+    .mv-after { color: #4338ca; background: #e0e7ff; }
+    .mv-other, .mv-none { color: #475569; background: #e2e8f0; }
+    /* 문자 보냄 여부: 누르면 바뀝니다 */
+    .sent { border: 1px solid; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .sent.no { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; }
+    .sent.yes { color: #15803d; border-color: #86efac; background: #f0fdf4; }
+    span.sent { cursor: default; }
+    @media (prefers-color-scheme: dark) {
+      .mv-now, .mv-within { color: #fdba74; background: #45240f; }
+      .mv-after { color: #a5b4fc; background: #262b5c; }
+      .mv-other, .mv-none { color: #cbd5e1; background: #2a3550; }
+      .sent.no { color: #fca5a5; border-color: #7f1d1d; background: #2b1114; }
+      .sent.yes { color: #86efac; border-color: #14532d; background: #0f2417; }
+    }
     .badge { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
     .st-new { color: #1d4ed8; background: #dbeafe; }
     .st-asked { color: #a16207; background: #fef9c3; }
@@ -113,13 +137,19 @@
       header.top #btn-add { flex: 1; }
       header.top .wide { display: none; }
       .tiles { grid-template-columns: repeat(2, 1fr); }
-      .row { grid-template-columns: 1fr auto; gap: 4px 10px; padding: 12px 14px; }
-      .row .name { grid-column: 1; }
-      .row .status { grid-column: 2; grid-row: 1; justify-self: end; }
-      .row .phone, .row .cond, .row .memo { grid-column: 1 / -1; }
-      .row .act { grid-column: 1 / -1; justify-self: stretch; margin-top: 6px; }
+      .tiles .tile:first-child { grid-column: 1 / -1; }
+      /* 휴대폰: 1줄 이름 + 입주 시기, 2줄 번호 + 문자 버튼 + 문자 보냄 여부, (있으면) 3줄 다음 단계 버튼 */
+      .row { grid-template-columns: 1fr auto auto; gap: 6px 8px; padding: 11px 12px; }
+      .row .name { grid-column: 1 / 3; grid-row: 1; }
+      .row .move { grid-column: 3; grid-row: 1; justify-self: end; }
+      .row .phone { grid-column: 1; grid-row: 2; }
+      .row .smsbtn { grid-column: 2; grid-row: 2; }
+      .row .state { grid-column: 3; grid-row: 2; justify-self: end; justify-content: flex-end; }
+      .row .act { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; }
       .row .act .btn { width: 100%; }
-      .row .cond:empty, .row .memo:empty, .row .phone:empty, .row .act:empty { display: none; }
+      .row .act:empty { display: none; }
+      .sent { padding: 4px 10px; }
+      .dlg .three { grid-template-columns: 1fr 1fr; }
     }
 
     /* 고치는 창 */
@@ -131,6 +161,10 @@
     .dlg input, .dlg select, .dlg textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 15px; font-weight: 400; color: var(--text); width: 100%; }
     .dlg textarea { min-height: 72px; resize: vertical; }
     .dlg .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .dlg .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .dlg h3 { font-size: 14px; margin: 6px 0 -2px; }
+    .dlg .full { grid-column: 1 / -1; }
+    .dlg textarea.short { min-height: 52px; }
     .dlg .links { display: flex; gap: 8px; }
     .dlg .links a { flex: 1; text-align: center; text-decoration: none; color: var(--accent); background: var(--soft); border-radius: 10px; padding: 9px; font-weight: 700; font-size: 14px; }
     .dlg .bar { display: flex; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap; justify-content: flex-end; }
@@ -209,6 +243,7 @@
     </header>
     <section id="tiles" class="tiles" aria-label="한눈에 보기"></section>
     <div class="controls">
+      <div id="seg-who" class="seg" role="group" aria-label="담당별로 보기"></div>
       <input id="search" type="search" placeholder="이름이나 전화번호로 찾기" autocomplete="off">
     </div>
     <nav id="chips" class="chips" aria-label="상태로 걸러 보기"></nav>
@@ -228,12 +263,15 @@
         <label>이름<input id="f-name" maxlength="40" required autocomplete="off"></label>
         <label>연락처<input id="f-phone" inputmode="tel" maxlength="20" placeholder="010-0000-0000" autocomplete="off"></label>
       </div>
-      <div class="two">
-        <label>상태<select id="f-status"></select></label>
+      <div class="three">
+        <label>입주 시기<select id="f-move"></select></label>
+        <label>진행 단계<select id="f-status"></select></label>
         <label>예약 주차<select id="f-week"></select></label>
       </div>
-      <label>희망 조건<textarea id="f-cond" maxlength="1000" placeholder="희망 동, 방 크기, 보증금, 월세, 꼭 확인할 조건"></textarea></label>
-      <label>메모<textarea id="f-memo" maxlength="1000" placeholder="입주 시기, 계약 만기일, 통화 내용 등"></textarea></label>
+      <h3>신청서 내용</h3>
+      <div id="form-fields" class="two"></div>
+      <label>그 밖의 조건<textarea id="f-cond" class="short" maxlength="1000" placeholder="신청서에 없는 희망 조건이 있으면 적어 주세요"></textarea></label>
+      <label>메모<textarea id="f-memo" class="short" maxlength="1000" placeholder="통화 내용, 특이사항 등"></textarea></label>
       <p id="edit-meta" class="hint"></p>
       <p id="edit-err" class="err"></p>
       <div class="bar">
@@ -325,7 +363,32 @@
       confirmed: { to: "handed_off", label: "중개사 전달 완료" },
     };
 
-    const state = { me: null, today: "", lead: 14, list: [], members: [], filter: "active", query: "", loadedAt: 0, editing: null, busy: false };
+    // 입주 시기. 즉시·한 달 이내는 중개사님이, 한 달 이후는 대표가 연락합니다.
+    const MOVE_IN = { now: "즉시", within: "한 달 이내", after: "한 달 이후", other: "기타" };
+    // 신청서의 나머지 항목: [저장 이름, 화면에 보일 이름]
+    const FORM_FIELDS = [
+      ["area", "희망 동"], ["rooms", "방 크기"], ["deposit", "희망 보증금"], ["rent", "희망 월세"], ["must", "꼭 확인할 조건"],
+      ["age", "나이"], ["gender", "성별"], ["source", "알게 된 경로"], ["lease_end", "계약 만기일"], ["landlord", "건물주 통보 여부"], ["applied_at", "신청 일시"],
+    ];
+
+    const state = { me: null, today: "", lead: 14, list: [], members: [], filter: "active", who: "all", query: "", loadedAt: 0, editing: null, busy: false, sms: { ask: "", confirm: "" }, pendingSms: null };
+
+    function isBroker(r) { return r.move_in === "now" || r.move_in === "within"; }
+
+    // 희망 조건 한 줄: 따로 적은 것이 있으면 그것을, 없으면 신청서 항목으로 만듭니다.
+    function summaryOf(conditions, form) {
+      if (conditions) return conditions;
+      const f = form || {};
+      return [f.area, f.rooms, f.deposit && "보증금 " + f.deposit, f.rent && "월세 " + f.rent, f.must].filter(Boolean).join(" · ");
+    }
+
+    // 진행 단계의 이름. 중개사님 담당 고객은 예약을 잡는 흐름이 아니므로 말을 달리합니다.
+    function stageLabel(r, status) {
+      const s = status || r.status;
+      if (isBroker(r) && s === "asked") return "연락함";
+      if (isBroker(r) && s === "handed_off") return "상담 연결됨";
+      return STATUS[s];
+    }
     const el = (id) => document.getElementById(id);
 
     // 글자는 항상 textContent로 넣습니다 (고객이 적은 내용이 화면 코드로 해석되지 않게).
@@ -408,6 +471,7 @@
         state.me = data.me;
         state.today = data.today;
         state.lead = data.confirm_lead_days || 14;
+        state.sms = data.sms || { ask: "", confirm: "" };
         state.list = data.reservations || [];
         state.members = data.members || [];
         state.loadedAt = Date.now();
@@ -420,29 +484,39 @@
     }
 
     // ── 그리기 ──
+    // 걸러 보기는 두 가지를 겹쳐 씁니다: 진행 단계(FILTERS)와 누구 담당인지(WHO).
     const FILTERS = {
       active: (r) => ACTIVE.includes(r.status),
       due: (r) => isDue(r),
       waiting: (r) => r.status === "asked" || r.status === "confirm_sent",
     };
     for (const s of ORDER) FILTERS[s] = (r) => r.status === s;
+    const WHO = { all: () => true, mine: (r) => !isBroker(r), broker: (r) => isBroker(r) };
 
-    function count(filter) { return state.list.filter(FILTERS[filter]).length; }
+    function count(filter, who) { return state.list.filter((r) => FILTERS[filter](r) && WHO[who || state.who](r)).length; }
 
-    function setFilter(filter) { state.filter = filter; render(); }
+    function setFilter(filter, who) { state.filter = filter; if (who) state.who = who; render(); }
 
     function renderTiles() {
       const tiles = [
-        { key: "new", label: "연락 전 (신규)" },
-        { key: "due", label: "확인 연락할 때", alert: true },
-        { key: "waiting", label: "회신 기다리는 중" },
-        { key: "confirmed", label: "중개사 전달 대기" },
+        { key: "new", who: "mine", label: "문자 보낼 사람", sub: "한 달 이후 · 대표 담당", alert: true },
+        { key: "new", who: "broker", label: "연락할 사람", sub: "즉시·한 달 이내 · 중개사님 담당", alert: true },
+        { key: "due", who: "all", label: "확인 연락할 때", sub: "예약 주가 2주 안", alert: true },
+        { key: "waiting", who: "mine", label: "회신 기다리는 중", sub: "문자 보내고 답 대기" },
+        { key: "confirmed", who: "all", label: "중개사 전달 대기", sub: "확정된 사람" },
       ];
       el("tiles").replaceChildren(...tiles.map((t) => {
-        const n = count(t.key);
-        return h("button", { class: "tile" + (state.filter === t.key ? " on" : "") + (t.alert && n ? " alert" : ""), type: "button", onclick: () => setFilter(state.filter === t.key ? "active" : t.key) },
-          h("div", { class: "num", text: String(n) }), h("div", { class: "lab", text: t.label }));
+        const n = count(t.key, t.who);
+        const on = state.filter === t.key && state.who === t.who;
+        return h("button", { class: "tile" + (on ? " on" : "") + (t.alert && n ? " alert" : ""), type: "button", onclick: () => (on ? setFilter("active", "all") : setFilter(t.key, t.who)) },
+          h("div", { class: "num", text: String(n) }), h("div", { class: "lab", text: t.label }), h("div", { class: "sub", text: t.sub }));
       }));
+    }
+
+    function renderWho() {
+      const options = [["all", "전체"], ["mine", "대표 담당"], ["broker", "중개사님 담당"]];
+      el("seg-who").replaceChildren(...options.map(([key, label]) =>
+        h("button", { class: state.who === key ? "on" : "", type: "button", onclick: () => { state.who = key; render(); } }, label)));
     }
 
     function renderChips() {
@@ -459,10 +533,15 @@
     }
 
     function groupHead(key, rows) {
+      if (key === "!broker") {
+        return h("div", { class: "group-head" }, h("h2", { text: "즉시·한 달 이내" }), h("span", { class: "count", text: rows.length + "명" }),
+          h("span", { class: "tag warn", text: "중개사님 담당" }));
+      }
       if (!key) {
         const waiting = rows.some((r) => ACTIVE.includes(r.status));
         return h("div", { class: "group-head" }, h("h2", { text: "예약 주 미정" }), h("span", { class: "count", text: rows.length + "명" }),
-          waiting ? h("span", { class: "range", text: "원하는 주를 아직 못 받은 분들" }) : null);
+          h("span", { class: "tag", text: "대표 담당" }),
+          waiting ? h("span", { class: "range", text: "문자로 원하는 주를 받아야 하는 분들" }) : null);
       }
       const r = rows[0];
       const range = weekRange(r.week_year, r.week_month, r.week_no);
@@ -482,23 +561,66 @@
         due ? h("span", { class: "tag warn", text: "확인 연락할 때 " + due + "명" }) : null);
     }
 
+    // 문자 버튼의 주소. 단계에 맞는 문안이 있으면 내용까지 채워서 문자 앱을 엽니다.
+    // 반환값의 next는 "이 문자를 보냈다면 넘어갈 단계"입니다 (없으면 null).
+    function smsLink(r) {
+      let body = "", next = null;
+      if (r.status === "new") {
+        next = "asked";
+        if (!isBroker(r) && state.sms.ask) body = state.sms.ask.split("{이름}").join(r.name);
+      } else if (r.week_month && (isDue(r) || r.status === "confirm_sent") && state.sms.confirm) {
+        body = state.sms.confirm.split("{월}").join(String(r.week_month)).split("{주}").join(String(r.week_no));
+        if (r.status === "reserved") next = "confirm_sent";
+      }
+      // 안드로이드는 sms:번호?body=내용, 아이폰은 sms:번호&body=내용 형식을 씁니다.
+      const mark = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+      return { href: "sms:" + r.phone + (body ? mark + "body=" + encodeURIComponent(body) : ""), next: next };
+    }
+
+    function shortDate(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      return isNaN(d) ? "" : new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }).format(d).replace(/\s/g, "").replace(/\.$/, "").replace(".", "/");
+    }
+
     function rowNode(r) {
-      // '예약' 상태의 [확인 연락 보냄]은 연락할 때가 된 사람에게만 보여 줍니다 (너무 일찍 누르지 않게).
-      const next = canEdit() && (r.status !== "reserved" || isDue(r)) ? NEXT[r.status] : null;
+      const editable = canEdit();
+      // 문자 버튼: 번호가 있을 때만. 누른 사람을 기억해 두었다가, 화면으로 돌아오면 보냈는지 묻습니다.
+      let sms = null;
+      if (r.phone) {
+        const link = smsLink(r);
+        sms = h("a", { class: "btn small", href: link.href, title: "문자 앱 열기", onclick: (e) => { e.stopPropagation(); if (editable && link.next) state.pendingSms = { id: r.id, next: link.next, at: Date.now() }; } }, "💬 문자");
+      }
+      // 문자 보냄 여부: '신규'는 안 보냄, '예약 문의중(연락함)'은 보냄. 눌러서 서로 바꿉니다.
+      // 그다음 단계로 넘어간 사람은 진행 단계를 보여 줍니다.
+      let stateNode;
+      if (r.status === "new" || r.status === "asked") {
+        const sent = r.status === "asked";
+        const text = sent ? "문자 보냄" + (shortDate(r.contacted_at) ? " · " + shortDate(r.contacted_at) : "") : "문자 안 보냄";
+        stateNode = editable
+          ? h("button", { class: "sent " + (sent ? "yes" : "no"), type: "button", title: sent ? "누르면 '안 보냄'으로 되돌려요" : "누르면 '보냄'으로 바꿔요", onclick: (e) => { e.stopPropagation(); quickStatus(r, sent ? "new" : "asked", e.currentTarget); } }, text)
+          : h("span", { class: "sent " + (sent ? "yes" : "no"), text: text });
+      } else {
+        stateNode = [h("span", { class: "badge st-" + r.status, text: stageLabel(r) }), isDue(r) ? h("span", { class: "due-dot", text: "연락할 때" }) : null];
+      }
+      // 다음 단계로 넘기는 버튼. '예약'의 [확인 연락 보냄]은 연락할 때가 된 사람에게만 보여 줍니다.
       let action = null;
+      const next = editable && !isBroker(r) && r.status !== "new" && (r.status !== "reserved" || isDue(r)) ? NEXT[r.status] : null;
       if (next) action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); quickStatus(r, next.to, e.currentTarget); } }, next.label);
-      else if (canEdit() && r.status === "asked") action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); openEdit(r, true); } }, "예약 주 정하기");
-      return h("div", { class: "row", role: "button", tabindex: "0", onclick: () => openEdit(r), onkeydown: (e) => { if (e.key === "Enter") openEdit(r); } },
+      else if (editable && !isBroker(r) && r.status === "asked") action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); openEdit(r, true); } }, "예약 주 정하기");
+      else if (editable && isBroker(r) && r.status === "asked") action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); quickStatus(r, "handed_off", e.currentTarget); } }, "상담 연결됨");
+
+      return h("div", { class: "row", role: "button", tabindex: "0", onclick: () => openEdit(r), onkeydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) openEdit(r); } },
         h("div", { class: "name" }, r.name, h("small", { text: "#" + r.id })),
-        h("div", { class: "status" }, h("span", { class: "badge st-" + r.status, text: STATUS[r.status] }), isDue(r) ? h("span", { class: "due-dot", text: "연락할 때" }) : null),
-        h("div", { class: "phone" }, r.phone ? h("a", { href: "tel:" + r.phone, onclick: (e) => e.stopPropagation(), text: formatPhone(r.phone) }) : null),
-        h("div", { class: "cond", text: r.conditions || "" }),
-        h("div", { class: "memo", text: r.memo || "" }),
+        h("div", { class: "phone" }, r.phone ? h("a", { href: "tel:" + r.phone, onclick: (e) => e.stopPropagation(), text: formatPhone(r.phone) }) : h("span", { class: "who", text: "번호 없음" })),
+        h("div", { class: "move" }, h("span", { class: "mv mv-" + (r.move_in || "none"), text: MOVE_IN[r.move_in] || "시기 미정" })),
+        h("div", { class: "smsbtn" }, sms),
+        h("div", { class: "state" }, stateNode),
         h("div", { class: "act" }, action));
     }
 
     function renderGroups() {
-      const rows = state.list.filter(FILTERS[state.filter]).filter(matchesQuery);
+      const rows = state.list.filter((r) => FILTERS[state.filter](r) && WHO[state.who](r)).filter(matchesQuery);
       if (!rows.length) {
         const text = state.list.length === 0 ? "아직 등록된 예약자가 없어요. 텔레그램 비서에게 신청 내용을 붙여 넣거나, 위의 [+ 예약자 추가]로 넣을 수 있어요."
           : state.query ? "찾는 사람이 없어요." : "여기에 해당하는 사람이 없어요.";
@@ -506,15 +628,17 @@
         return;
       }
       const groups = new Map();
+      // 묶는 순서: 예약 주 미정(대표 담당) → 즉시·한 달 이내(중개사님 담당) → 예약 주차별
       for (const r of rows) {
-        const key = r.week_start || "";
+        const key = r.week_start || (isBroker(r) ? "!broker" : "");
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(r);
       }
       // 지난 기록(전달 완료·취소)만 볼 때는 최근 주부터, 그 밖에는 가까운 주부터 보여 줍니다.
       const closedOnly = state.filter === "handed_off" || state.filter === "cancelled";
+      const rank = (k) => (k === "" ? 0 : k === "!broker" ? 1 : 2);
       const keys = [...groups.keys()].sort((a, b) => {
-        if (!a || !b) return a ? 1 : b ? -1 : 0;
+        if (rank(a) !== rank(b) || rank(a) < 2) return rank(a) - rank(b);
         return closedOnly ? b.localeCompare(a) : a.localeCompare(b);
       });
       el("groups").replaceChildren(...keys.map((key) => {
@@ -530,6 +654,7 @@
       el("btn-import").hidden = !canEdit();
       el("btn-members").hidden = state.me.role !== "owner";
       renderTiles();
+      renderWho();
       renderChips();
       renderGroups();
       const time = new Date(state.loadedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
@@ -549,7 +674,7 @@
       try {
         const data = await api("update", { id: r.id, status: to });
         replaceRow(data.reservation);
-        toast(r.name + "님 · " + STATUS[to]);
+        toast(r.name + "님 · " + (to === "new" ? "문자 안 보냄" : to === "asked" ? "문자 보냄" : stageLabel(r, to)));
       } catch (err) {
         toast(err.message);
         button.disabled = false;
@@ -591,17 +716,35 @@
       el("f-phone").value = r ? formatPhone(r.phone) : "";
       el("f-cond").value = r ? r.conditions : "";
       el("f-memo").value = r ? r.memo : "";
-      el("f-status").replaceChildren(...ORDER.map((s) => h("option", { value: s, text: STATUS[s] })));
+      // 진행 단계: '신규'와 '예약 문의중'은 문자를 보냈는지로 풀어서 보여 줍니다.
+      const stageText = (s) => (s === "new" ? "신규 (문자 안 보냄)" : s === "asked" ? "문자 보냄 (회신 대기)" : STATUS[s]);
+      el("f-status").replaceChildren(...ORDER.map((s) => h("option", { value: s, text: stageText(s) })));
       el("f-status").value = r ? r.status : "new";
+      el("f-move").replaceChildren(h("option", { value: "", text: "미정" }), ...Object.keys(MOVE_IN).map((m) => h("option", { value: m, text: MOVE_IN[m] + (m === "now" || m === "within" ? " (중개사님 담당)" : "") })));
+      el("f-move").value = r ? r.move_in || "" : "";
       weekOptions(r && r.week_start ? { value: r.week_year + "-" + r.week_month + "-" + r.week_no, label: r.week_year + "년 " + weekLabel(r) } : null);
-      for (const id of ["f-name", "f-phone", "f-cond", "f-memo", "f-status", "f-week"]) el(id).disabled = !editable;
+      // 신청서 항목 칸들. '꼭 확인할 조건'만 넓게 씁니다.
+      const form = (r && r.form) || {};
+      el("form-fields").replaceChildren(...FORM_FIELDS.map(([key, label]) =>
+        h("label", { class: key === "must" ? "full" : "" }, label,
+          key === "must"
+            ? h("textarea", { id: "ff-" + key, class: "short", maxlength: "300", disabled: !editable, text: form[key] || "" })
+            : h("input", { id: "ff-" + key, maxlength: "300", autocomplete: "off", disabled: !editable, value: form[key] || "" }))));
+      for (const id of ["f-name", "f-phone", "f-cond", "f-memo", "f-status", "f-week", "f-move"]) el(id).disabled = !editable;
       el("btn-save").hidden = !editable;
       el("btn-delete").hidden = !(r && state.me.role === "owner");
       el("edit-links").hidden = !(r && r.phone);
-      if (r && r.phone) { el("edit-tel").href = "tel:" + r.phone; el("edit-sms").href = "sms:" + r.phone; }
+      if (r && r.phone) {
+        const link = smsLink(r);
+        el("edit-tel").href = "tel:" + r.phone;
+        el("edit-sms").href = link.href;
+        el("edit-sms").onclick = () => { if (editable && link.next) state.pendingSms = { id: r.id, next: link.next, at: Date.now() }; };
+      }
       el("edit-meta").textContent = r
-        ? "등록 " + r.created_at.slice(0, 10) + (r.week_start && ACTIVE.includes(r.status) ? " · 확인 연락은 " + addDays(r.week_start, -state.lead) + "부터" : "")
-        : "주차를 고르면 '예약' 상태로, 고르지 않으면 '신규' 상태로 들어가요.";
+        ? "등록 " + r.created_at.slice(0, 10)
+          + (r.contacted_at ? " · 첫 문자 " + shortDate(r.contacted_at) : "")
+          + (r.week_start && ACTIVE.includes(r.status) ? " · 확인 연락은 " + addDays(r.week_start, -state.lead) + "부터" : "")
+        : "주차를 고르면 '예약' 단계로, 고르지 않으면 '신규' 단계로 들어가요.";
       el("edit-err").textContent = "";
       el("dlg-edit").showModal();
       if (focusWeek) el("f-week").focus();
@@ -623,12 +766,16 @@
       const weekValue = el("f-week").value;
       const conditions = el("f-cond").value.trim();
       const memo = el("f-memo").value.trim();
+      const moveIn = el("f-move").value;
+      // 신청서 항목은 값이 있는 칸만 모아 묶음째 보냅니다.
+      const form = {};
+      for (const [key] of FORM_FIELDS) { const v = el("ff-" + key).value.trim().replace(/\s+/g, " "); if (v) form[key] = v; }
       if (!name) { el("edit-err").textContent = "이름을 적어 주세요."; return; }
 
       let action, payload;
       if (!r) {
         action = "add";
-        payload = { name: name, phone: phone, conditions: conditions, memo: memo };
+        payload = { name: name, phone: phone, conditions: conditions, memo: memo, move_in: moveIn, form: form };
         if (weekValue) payload.week = parseWeek(weekValue);
         // 새로 넣을 때 상태를 '신규'에서 바꾸지 않았다면 서버가 주차 유무로 정하게 둡니다.
         if (status !== "new") payload.status = status;
@@ -639,6 +786,9 @@
         if (phone.replace(/\D/g, "") !== r.phone) payload.phone = phone;
         if (conditions !== r.conditions) payload.conditions = conditions;
         if (memo !== r.memo) payload.memo = memo;
+        if (moveIn !== (r.move_in || "")) payload.move_in = moveIn;
+        const sameForm = FORM_FIELDS.every(([key]) => (form[key] || "") === ((r.form || {})[key] || ""));
+        if (!sameForm) payload.form = form;
         const before = r.week_start ? r.week_year + "-" + r.week_month + "-" + r.week_no : "";
         if (weekValue !== before) payload.week = parseWeek(weekValue);
         if (status !== r.status) payload.status = status;
@@ -763,7 +913,6 @@
     // 읽어 온 한 사람을 미리보기의 한 줄로 만듭니다.
     function makeRow(p) {
       const week = parseWeekText(p.week);
-      const memo = [p.moveIn ? "입주 시기: " + p.moveIn : "", p.memo || ""].filter(Boolean).join(" · ");
       return {
         on: true,
         name: String(p.name || "").trim().replace(/\s+/g, " ").slice(0, 40),
@@ -771,7 +920,8 @@
         weekInput: week ? weekText(week) : String(p.week || "").trim(),
         status: STATUS_BY_LABEL[String(p.status || "").trim()] || "",
         conditions: String(p.conditions || "").trim().slice(0, 1000),
-        memo: memo.slice(0, 1000),
+        memo: String(p.memo || "").trim().slice(0, 1000),
+        form: p.form && typeof p.form === "object" ? p.form : {},
         moveIn: String(p.moveIn || ""),
         unsure: String(p.unsure || ""),
         weak: Boolean(p.weak),
@@ -790,7 +940,7 @@
       else if (digits && imp.rows.findIndex((o) => cleanPhone(o.phone) === digits) < index) issues.push({ text: "위와 같은 번호", block: true });
       if (row.error) issues.push({ text: row.error, block: true });
       if (!digits) issues.push({ text: row.weak ? "연락처·주차 없음 · 사람이 맞는지 확인" : "연락처 없음", block: false });
-      if (/즉시|이내/.test(row.moveIn)) issues.push({ text: "입주 " + row.moveIn + " · 중개사 담당", block: false });
+      if (/즉시|이내/.test(row.moveIn)) issues.push({ text: "중개사님 담당", block: false });
       if (row.unsure) issues.push({ text: "확인: " + row.unsure, block: false });
       return issues;
     }
@@ -812,7 +962,7 @@
             renderImport();
           },
         });
-        const extra = [row.conditions, row.memo].filter(Boolean).join("\n");
+        const extra = [summaryOf(row.conditions, row.form), row.memo].filter(Boolean).join("\n");
         return h("div", { class: "imp-row" + (row.on ? "" : " off") },
           h("input", { type: "checkbox", class: "ck", checked: row.on, disabled: blocked, "aria-label": "이 사람 등록", onchange: (e) => { row.on = e.target.checked; renderImport(); } }),
           text("nm", "name", "이름"),
@@ -852,9 +1002,9 @@
       const extra = people.length > IMPORT_MAX ? "한 번에 " + IMPORT_MAX + "명까지라 앞의 " + IMPORT_MAX + "명만 가져왔어요. " : "";
       imp.rows = people.slice(0, IMPORT_MAX).map(makeRow);
       imp.note = extra + (note || "");
-      // 입주 시기가 '즉시'·'한 달 이내'인 사람은 중개사님이 맡으므로 처음에는 체크를 꺼 둡니다.
-      // 연락처도 주차도 없어 사람인지 불확실한 줄도 꺼 둡니다.
-      for (const row of imp.rows) if (/즉시|이내/.test(row.moveIn) || row.weak) row.on = false;
+      // 연락처도 주차도 없어 사람인지 불확실한 줄은 처음에는 체크를 꺼 둡니다.
+      // (입주 시기가 '즉시'·'한 달 이내'인 사람도 중개사님과 함께 보도록 등록합니다)
+      for (const row of imp.rows) if (row.weak) row.on = false;
       el("imp-err").textContent = "";
       renderImport();
       showImport("preview");
@@ -862,18 +1012,32 @@
     }
 
     // ── 표(엑셀·CSV·붙여넣기)에서 사람 뽑기 ──
+    // 표의 제목이 어떤 칸인지 알아봅니다. 위에서부터 먼저 맞는 것을 씁니다.
+    // 아임웹 신청서의 질문 문장이 제목으로 그대로 들어온 경우도 알아보도록 했습니다. "f:"로 시작하는 것은 신청서 항목입니다.
     const HEADS = [
+      ["skip", /추가\s*공지|대출\s*규제|당일\s*취소|서비스\s*제한|동의/],
       ["name", /이름|성함|성명|고객명|예약자|신청자|^name$/i],
       ["phone", /연락처|전화|휴대폰|핸드폰|폰번호|phone|mobile|^tel$|^번호$/i],
-      ["status", /상태/],
+      ["status", /상태|진행\s*단계/],
       ["moveIn", /입주/],
-      ["cond", /희망|조건|방\s*크기|보증금|월세|예산|평수|^동$/],
+      ["f:landlord", /건물주|통보/],
+      ["f:lease_end", /만기/],
+      ["f:area", /지역의?\s*동|희망\s*동|거주하고\s*싶은|^동$/],
+      ["f:rooms", /방의?\s*크기|방\s*종류/],
+      ["f:deposit", /보증금/],
+      ["f:rent", /월세/],
+      ["f:must", /꼭\s*확인|확인\s*해야|요청\s*사항/],
+      ["f:age", /나이|연령/],
+      ["f:gender", /성별/],
+      ["f:source", /경로/],
+      ["f:applied_at", /작성일|신청일|응답일|등록일|일시/],
       ["week", /주차|예약|상담/],
-      ["memo", /메모|비고|특이|만기|통보|참고/],
+      ["memo", /메모|비고|특이|참고/],
+      ["cond", /희망|조건|예산|평수/],
     ];
     function headKind(cell) {
       const text = String(cell || "").trim();
-      if (!text || text.length > 30 || cleanPhone(text).length >= 9) return "";
+      if (!text || text.length > 120 || cleanPhone(text).length >= 9) return "";
       const hit = HEADS.find((h) => h[1].test(text));
       return hit ? hit[0] : "";
     }
@@ -916,7 +1080,10 @@
         return kinds.map((k, at) => (k === kind && row[at] ? (single ? "" : heads[at] + ": ") + row[at] : "")).filter(Boolean).join(" · ");
       };
       for (const row of grid.slice(headAt + 1)) {
-        const p = { name: pick(row, "name"), phone: pick(row, "phone"), week: pick(row, "week"), status: pick(row, "status"), moveIn: pick(row, "moveIn"), conditions: join(row, "cond"), memo: join(row, "memo") };
+        // 신청서 항목은 칸별로 모읍니다 (같은 종류의 열이 둘이면 앞의 것).
+        const form = {};
+        kinds.forEach((k, at) => { if (k.startsWith("f:") && row[at] && !form[k.slice(2)]) form[k.slice(2)] = String(row[at]).replace(/\s+/g, " ").slice(0, 300); });
+        const p = { name: pick(row, "name"), phone: pick(row, "phone"), week: pick(row, "week"), status: pick(row, "status"), moveIn: pick(row, "moveIn"), conditions: join(row, "cond"), memo: join(row, "memo"), form: form };
         if (p.name || p.phone) people.push(p);
       }
       return people;
@@ -1087,7 +1254,7 @@
           el("imp-msg").textContent = "사진 " + files.length + "장 중 " + (i + 1) + "번째를 읽는 중이에요… (한 장에 10~30초쯤 걸려요)";
           try {
             const data = await api("extract", { image: { media_type: "image/jpeg", data: await photoToBase64(files[i]) } });
-            for (const p of data.people || []) people.push({ name: p.name, phone: p.phone, week: p.month && p.week ? p.month + "월 " + p.week + "주" : "", moveIn: p.move_in, conditions: p.conditions, memo: p.memo, unsure: p.unsure });
+            for (const p of data.people || []) people.push({ name: p.name, phone: p.phone, week: p.month && p.week ? p.month + "월 " + p.week + "주" : "", moveIn: p.move_in, conditions: p.conditions, memo: p.memo, unsure: p.unsure, form: p.form });
             if (data.note) notes.push((files.length > 1 ? i + 1 + "번째 사진: " : "") + data.note);
           } catch (err) {
             notes.push((files.length > 1 ? i + 1 + "번째 사진: " : "") + (err.message || "읽지 못했어요."));
@@ -1111,7 +1278,7 @@
       el("imp-err").textContent = "";
       try {
         const data = await api("import", { rows: chosen.map((r) => {
-          const row = { name: r.name, phone: r.phone, conditions: r.conditions, memo: r.memo };
+          const row = { name: r.name, phone: r.phone, conditions: r.conditions, memo: r.memo, move_in: r.moveIn, form: r.form };
           const week = parseWeekText(r.weekInput);
           if (week) row.week = week;
           if (r.status && (week || !NEEDS_WEEK.includes(r.status))) row.status = r.status;
@@ -1200,6 +1367,28 @@
       if (el("dlg-edit").open || el("dlg-members").open || el("dlg-import").open) return;
       if (Date.now() - state.loadedAt > 30000) load(false);
     }
+    // 문자 버튼을 눌러 문자 앱에 다녀온 뒤 화면으로 돌아오면, 보냈는지 물어 '문자 보냄'으로 바꿉니다.
+    async function askPendingSms() {
+      const p = state.pendingSms;
+      if (!p || document.hidden || state.busy) return;
+      state.pendingSms = null;
+      if (Date.now() - p.at > 10 * 60 * 1000) return;
+      const r = state.list.find((x) => x.id === p.id);
+      if (!r || (p.next === "asked" && r.status !== "new") || (p.next === "confirm_sent" && r.status !== "reserved")) return;
+      const label = p.next === "asked" ? "문자 보냄" : "확인 연락중";
+      if (!confirm(r.name + "님께 문자를 보냈나요?\n[확인]을 누르면 '" + label + "'(으)로 바꿔요.")) return;
+      state.busy = true;
+      try {
+        const data = await api("update", { id: r.id, status: p.next });
+        replaceRow(data.reservation);
+        toast(r.name + "님 · " + label);
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        state.busy = false;
+      }
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(askPendingSms, 500); });
     document.addEventListener("visibilitychange", refreshIfIdle);
     setInterval(refreshIfIdle, 60000);
 
