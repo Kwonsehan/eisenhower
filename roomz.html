@@ -133,7 +133,7 @@
     .dlg .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .dlg .links { display: flex; gap: 8px; }
     .dlg .links a { flex: 1; text-align: center; text-decoration: none; color: var(--accent); background: var(--soft); border-radius: 10px; padding: 9px; font-weight: 700; font-size: 14px; }
-    .dlg .bar { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+    .dlg .bar { display: flex; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap; justify-content: flex-end; }
     .dlg .bar .spacer { flex: 1; }
     .dlg .hint { color: var(--muted); font-size: 13px; margin: 0; font-weight: 400; }
     .dlg .err { color: var(--danger); font-size: 13px; margin: 0; min-height: 0; }
@@ -142,6 +142,30 @@
     .member .info { flex: 1; min-width: 0; }
     .member .info b { display: block; }
     .member .info span { color: var(--muted); font-size: 13px; word-break: break-all; }
+
+    /* 가져오기 창 */
+    dialog.wide { width: min(900px, calc(100vw - 24px)); }
+    .dlg input[type="checkbox"] { width: 18px; height: 18px; padding: 0; margin-top: 8px; }
+    .sources { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .src { display: flex; flex-direction: column; gap: 2px; align-items: center; padding: 18px 10px; border: 1.5px dashed var(--line); border-radius: 14px; background: var(--bg); font-weight: 700; font-size: 15px; }
+    .src:hover { border-color: var(--accent); }
+    .src small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+    .imp-list { border: 1px solid var(--line); border-radius: 12px; max-height: 48vh; overflow: auto; }
+    .imp-row { display: grid; grid-template-columns: 22px 120px 150px 120px 1fr; gap: 8px; align-items: start; padding: 9px 10px; border-top: 1px solid var(--line); }
+    .imp-row:first-child { border-top: 0; }
+    .imp-row.off .nm, .imp-row.off .ph, .imp-row.off .wk, .imp-row.off .extra { opacity: .55; }
+    .imp-row input[type="text"] { padding: 7px 9px; font-size: 14px; }
+    .imp-row .extra { font-size: 12.5px; color: var(--muted); white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+    .imp-row .flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+    .flag { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: var(--warn-soft); color: var(--warn); }
+    .flag.bad { background: #fee2e2; color: #b91c1c; }
+    @media (prefers-color-scheme: dark) { .flag.bad { background: #45111f; color: #fda4af; } }
+    @media (max-width: 760px) {
+      .sources { grid-template-columns: 1fr; }
+      .imp-row { grid-template-columns: 22px 1fr 1fr; }
+      .imp-row .wk { grid-column: 2 / -1; }
+      .imp-row .more { grid-column: 2 / -1; }
+    }
 
     #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100vw - 32px); text-align: center; z-index: 10; }
     #toast.show { opacity: .96; }
@@ -178,6 +202,7 @@
     <header class="top">
       <div class="title"><h1>🏠 도와줘룸즈 예약자</h1><span id="who" class="who"></span></div>
       <button id="btn-add" class="btn primary" type="button">+ 예약자 추가</button>
+      <button id="btn-import" class="btn" type="button" title="엑셀이나 사진에서 가져오기" aria-label="엑셀이나 사진에서 가져오기" hidden>📥<span class="wide"> 가져오기</span></button>
       <button id="btn-members" class="btn" type="button" title="함께 보는 사람" aria-label="함께 보는 사람" hidden>👥<span class="wide"> 함께 보는 사람</span></button>
       <button id="btn-refresh" class="btn" type="button" title="새로고침">↻</button>
       <button id="btn-logout" class="btn" type="button">로그아웃</button>
@@ -240,6 +265,42 @@
           <button class="btn primary" type="submit">등록</button>
         </div>
       </form>
+    </div>
+  </dialog>
+
+  <!-- 엑셀·붙여넣기·사진으로 가져오기 -->
+  <dialog id="dlg-import" class="wide">
+    <div class="dlg">
+      <h2>📥 예약자 가져오기</h2>
+      <div id="imp-source" style="display:flex;flex-direction:column;gap:12px">
+        <p class="hint">읽어 온 명단을 먼저 보여 드려요. 이름과 번호를 확인하고 고친 다음에 등록됩니다.</p>
+        <div class="sources">
+          <button id="imp-file-btn" class="src" type="button">📄 엑셀·CSV 파일<small>.xlsx 또는 .csv</small></button>
+          <button id="imp-photo-btn" class="src" type="button">📷 사진·캡처<small>신청서 화면, 연락처 목록, 메모 등 (한 번에 5장까지)</small></button>
+        </div>
+        <input id="imp-file" type="file" accept=".xlsx,.csv,.tsv,.txt" hidden>
+        <input id="imp-photo" type="file" accept="image/*" multiple hidden>
+        <label>또는 엑셀에서 칸을 복사해 붙여넣기<textarea id="imp-paste" placeholder="예)&#10;홍길동	010-1234-5678	1월 3주&#10;김철수	010-2222-3333	2월 1주"></textarea></label>
+        <p id="imp-msg" class="err"></p>
+        <div class="bar">
+          <button id="imp-template" class="btn small" type="button">엑셀 양식 내려받기</button>
+          <span class="spacer"></span>
+          <button id="imp-cancel" class="btn" type="button">닫기</button>
+          <button id="imp-paste-go" class="btn primary" type="button">붙여 넣은 내용 읽기</button>
+        </div>
+      </div>
+      <div id="imp-preview" style="display:flex;flex-direction:column;gap:10px" hidden>
+        <p id="imp-summary" class="hint"></p>
+        <div id="imp-list" class="imp-list"></div>
+        <p id="imp-note" class="hint"></p>
+        <p id="imp-err" class="err"></p>
+        <div class="bar">
+          <button id="imp-back" class="btn" type="button">← 다시 고르기</button>
+          <span class="spacer"></span>
+          <button id="imp-close" class="btn" type="button">닫기</button>
+          <button id="imp-go" class="btn primary" type="button">등록</button>
+        </div>
+      </div>
     </div>
   </dialog>
 
@@ -466,6 +527,7 @@
       const roleText = state.me.role === "owner" ? "대표" : state.me.role === "viewer" ? state.me.name + " · 보기 전용" : state.me.name;
       el("who").textContent = roleText;
       el("btn-add").hidden = !canEdit();
+      el("btn-import").hidden = !canEdit();
       el("btn-members").hidden = state.me.role !== "owner";
       renderTiles();
       renderChips();
@@ -651,6 +713,437 @@
       }
     }
 
+    // ── 가져오기 (엑셀·CSV, 붙여넣기, 사진) ──
+    // 어느 방법이든 읽어 온 명단을 먼저 보여 주고, 사람이 확인한 줄만 서버에 등록합니다.
+    const IMPORT_MAX = 200;
+    const imp = { rows: [], note: "", busy: false };
+    const STATUS_BY_LABEL = Object.fromEntries(ORDER.map((s) => [STATUS[s], s]));
+
+    function cleanPhone(text) {
+      let digits = String(text == null ? "" : text).replace(/\D/g, "");
+      if (digits.startsWith("82") && digits.length >= 11) digits = "0" + digits.slice(2);
+      // 엑셀이 번호를 숫자로 저장하면서 맨 앞의 0이 사라진 경우 (1012345678)
+      if (/^1[016789]\d{7,8}$/.test(digits)) digits = "0" + digits;
+      return digits;
+    }
+
+    // 연도 없이 "1월 3주"라고만 적힌 주차는 오늘과 가까운 앞날의 그 주로 봅니다. (텔레그램 비서와 같은 규칙)
+    function yearForWeek(month, week) {
+      const from = addDays(state.today, -45);
+      const to = addDays(state.today, 320);
+      const base = Number(state.today.slice(0, 4));
+      for (const year of [base - 1, base, base + 1]) {
+        if (week === 5 && lastDay(year, month) < 29) continue;
+        const start = year + "-" + String(month).padStart(2, "0") + "-" + String((week - 1) * 7 + 1).padStart(2, "0");
+        if (start >= from && start < to) return year;
+      }
+      return 0;
+    }
+
+    // "1월 3주", "2027년 1월 3주", "1월 17일", "2027-01-17" → { year, month, week }. 비어 있으면 null, 읽지 못하면 false.
+    function parseWeekText(text) {
+      const t = String(text == null ? "" : text).trim();
+      if (!t) return null;
+      const dayToWeek = (day) => Math.min(5, Math.floor((day - 1) / 7) + 1);
+      let year = 0, month = 0, week = 0, m;
+      if ((m = /(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d)\s*주/.exec(t))) { year = Number(m[1] || 0); month = Number(m[2]); week = Number(m[3]); }
+      else if ((m = /(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일/.exec(t))) { year = Number(m[1] || 0); month = Number(m[2]); week = dayToWeek(Number(m[3])); }
+      else if ((m = /(\d{4})[-./](\d{1,2})[-./](\d{1,2})/.exec(t))) { year = Number(m[1]); month = Number(m[2]); week = dayToWeek(Number(m[3])); }
+      else return false;
+      if (month < 1 || month > 12 || week < 1 || week > 5) return false;
+      if (!year) year = yearForWeek(month, week);
+      if (!year || (week === 5 && lastDay(year, month) < 29)) return false;
+      return { year: year, month: month, week: week };
+    }
+
+    function weekText(w) {
+      return (w.year !== Number(state.today.slice(0, 4)) ? w.year + "년 " : "") + w.month + "월 " + w.week + "주";
+    }
+
+    // 읽어 온 한 사람을 미리보기의 한 줄로 만듭니다.
+    function makeRow(p) {
+      const week = parseWeekText(p.week);
+      const memo = [p.moveIn ? "입주 시기: " + p.moveIn : "", p.memo || ""].filter(Boolean).join(" · ");
+      return {
+        on: true,
+        name: String(p.name || "").trim().replace(/\s+/g, " ").slice(0, 40),
+        phone: formatPhone(cleanPhone(p.phone)),
+        weekInput: week ? weekText(week) : String(p.week || "").trim(),
+        status: STATUS_BY_LABEL[String(p.status || "").trim()] || "",
+        conditions: String(p.conditions || "").trim().slice(0, 1000),
+        memo: memo.slice(0, 1000),
+        moveIn: String(p.moveIn || ""),
+        unsure: String(p.unsure || ""),
+        weak: Boolean(p.weak),
+        error: "",
+      };
+    }
+
+    // 한 줄의 문제점. block이 true면 고치기 전에는 등록할 수 없습니다.
+    function rowIssues(row, index) {
+      const issues = [];
+      const digits = cleanPhone(row.phone);
+      if (!row.name.trim()) issues.push({ text: "이름 없음", block: true });
+      if (digits && (!/^\d{9,11}$/.test(digits) || (digits.startsWith("010") && digits.length !== 11))) issues.push({ text: "번호 자릿수 확인", block: true });
+      if (parseWeekText(row.weekInput) === false) issues.push({ text: "주차를 읽지 못함 (예: 1월 3주)", block: true });
+      if (digits && state.list.some((r) => ACTIVE.includes(r.status) && r.phone === digits)) issues.push({ text: "이미 명단에 있음", block: true });
+      else if (digits && imp.rows.findIndex((o) => cleanPhone(o.phone) === digits) < index) issues.push({ text: "위와 같은 번호", block: true });
+      if (row.error) issues.push({ text: row.error, block: true });
+      if (!digits) issues.push({ text: row.weak ? "연락처·주차 없음 · 사람이 맞는지 확인" : "연락처 없음", block: false });
+      if (/즉시|이내/.test(row.moveIn)) issues.push({ text: "입주 " + row.moveIn + " · 중개사 담당", block: false });
+      if (row.unsure) issues.push({ text: "확인: " + row.unsure, block: false });
+      return issues;
+    }
+
+    function renderImport() {
+      const nodes = imp.rows.map((row, index) => {
+        const issues = rowIssues(row, index);
+        const blocked = issues.some((i) => i.block);
+        if (blocked) row.on = false;
+        const text = (cls, key, placeholder, mode) => h("input", {
+          type: "text", class: cls, value: row[key], placeholder: placeholder, inputmode: mode, autocomplete: "off",
+          onchange: (e) => {
+            row[key] = e.target.value.trim();
+            row.error = "";
+            if (key === "phone") row.phone = formatPhone(cleanPhone(row.phone));
+            if (key === "weekInput") { const w = parseWeekText(row.weekInput); if (w) row.weekInput = weekText(w); }
+            // 문제를 고쳐서 등록할 수 있게 된 줄은 저절로 체크합니다.
+            if (blocked && !rowIssues(row, index).some((i) => i.block)) row.on = true;
+            renderImport();
+          },
+        });
+        const extra = [row.conditions, row.memo].filter(Boolean).join("\n");
+        return h("div", { class: "imp-row" + (row.on ? "" : " off") },
+          h("input", { type: "checkbox", class: "ck", checked: row.on, disabled: blocked, "aria-label": "이 사람 등록", onchange: (e) => { row.on = e.target.checked; renderImport(); } }),
+          text("nm", "name", "이름"),
+          text("ph", "phone", "연락처", "tel"),
+          text("wk", "weekInput", "주차 (예: 1월 3주)"),
+          h("div", { class: "more" },
+            extra ? h("div", { class: "extra", text: extra }) : null,
+            issues.length ? h("div", { class: "flags" }, issues.map((i) => h("span", { class: "flag" + (i.block ? " bad" : ""), text: i.text }))) : null));
+      });
+      el("imp-list").replaceChildren(...nodes);
+      const chosen = imp.rows.filter((r) => r.on).length;
+      el("imp-summary").textContent = "읽어 온 사람 " + imp.rows.length + "명 · 체크한 " + chosen + "명이 등록돼요. 이름·연락처·주차는 여기서 바로 고칠 수 있어요. 주차를 비워 두면 '신규', 적으면 '예약'으로 들어갑니다.";
+      el("imp-note").textContent = imp.note;
+      el("imp-go").textContent = chosen ? "체크한 " + chosen + "명 등록" : "등록할 사람 없음";
+      el("imp-go").disabled = !chosen || imp.busy;
+    }
+
+    function showImport(step) {
+      el("imp-source").hidden = step !== "source";
+      el("imp-preview").hidden = step !== "preview";
+    }
+
+    function openImport() {
+      imp.rows = [];
+      imp.note = "";
+      el("imp-paste").value = "";
+      el("imp-msg").textContent = "";
+      el("imp-err").textContent = "";
+      showImport("source");
+      el("dlg-import").showModal();
+    }
+
+    // 읽어 온 사람들을 미리보기로 보여 줍니다. 한 명도 없으면 안내만 하고 false를 돌려줍니다.
+    function showPeople(people, note) {
+      imp.rows = [];
+      if (!people.length) { el("imp-msg").textContent = note || "읽을 수 있는 사람을 찾지 못했어요. 첫 줄에 '이름', '연락처' 같은 제목이 있는지 확인해 주세요."; return false; }
+      const extra = people.length > IMPORT_MAX ? "한 번에 " + IMPORT_MAX + "명까지라 앞의 " + IMPORT_MAX + "명만 가져왔어요. " : "";
+      imp.rows = people.slice(0, IMPORT_MAX).map(makeRow);
+      imp.note = extra + (note || "");
+      // 입주 시기가 '즉시'·'한 달 이내'인 사람은 중개사님이 맡으므로 처음에는 체크를 꺼 둡니다.
+      // 연락처도 주차도 없어 사람인지 불확실한 줄도 꺼 둡니다.
+      for (const row of imp.rows) if (/즉시|이내/.test(row.moveIn) || row.weak) row.on = false;
+      el("imp-err").textContent = "";
+      renderImport();
+      showImport("preview");
+      return true;
+    }
+
+    // ── 표(엑셀·CSV·붙여넣기)에서 사람 뽑기 ──
+    const HEADS = [
+      ["name", /이름|성함|성명|고객명|예약자|신청자|^name$/i],
+      ["phone", /연락처|전화|휴대폰|핸드폰|폰번호|phone|mobile|^tel$|^번호$/i],
+      ["status", /상태/],
+      ["moveIn", /입주/],
+      ["cond", /희망|조건|방\s*크기|보증금|월세|예산|평수|^동$/],
+      ["week", /주차|예약|상담/],
+      ["memo", /메모|비고|특이|만기|통보|참고/],
+    ];
+    function headKind(cell) {
+      const text = String(cell || "").trim();
+      if (!text || text.length > 30 || cleanPhone(text).length >= 9) return "";
+      const hit = HEADS.find((h) => h[1].test(text));
+      return hit ? hit[0] : "";
+    }
+
+    // 제목 줄이 없는 자유로운 줄: "룸즈예약) 1월 3주 홍길동", "홍길동 010-1234-5678 1월 3주" 같은 것
+    function looseRow(cells) {
+      let text = cells.join(" ").replace(/\s+/g, " ").trim();
+      if (!text) return null;
+      let phone = "", week = "";
+      const pm = /(?:\+?82[-\s]?)?0?1[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/.exec(text);
+      if (pm) { phone = pm[0]; text = text.replace(pm[0], " "); }
+      const wm = /(?:\d{4}\s*년\s*)?\d{1,2}\s*월\s*\d\s*주/.exec(text);
+      if (wm) { week = wm[0]; text = text.replace(wm[0], " "); }
+      text = text.replace(/룸즈\s*예약\s*\)?/g, " ").replace(/\s+/g, " ").trim();
+      const nm = /[가-힣]{2,5}/.exec(text);
+      const name = nm ? nm[0] : "";
+      const rest = (nm ? text.replace(nm[0], " ") : text).replace(/^[\s,/·-]+|[\s,/·-]+$/g, "").replace(/\s+/g, " ");
+      if (!name && !phone) return null;
+      // 연락처도 주차도 없는 줄은 사람이 아닐 수 있어 '약한 줄'로 표시합니다.
+      return { name: name, phone: phone, week: week, memo: rest, weak: !phone && !week };
+    }
+
+    function gridToPeople(grid) {
+      let headAt = -1, kinds = null;
+      for (let i = 0; i < Math.min(grid.length, 6); i++) {
+        const found = grid[i].map(headKind);
+        if (found.includes("name") || found.includes("phone")) { headAt = i; kinds = found; break; }
+      }
+      const people = [];
+      if (!kinds) {
+        for (const row of grid) { const p = looseRow(row); if (p) people.push(p); }
+        // 연락처나 주차가 있는 줄이 하나도 없으면 예약자 명단이 아닌 것으로 봅니다.
+        return people.some((p) => !p.weak) ? people : [];
+      }
+      const heads = grid[headAt];
+      const pick = (row, kind) => { const at = kinds.indexOf(kind); return at >= 0 ? row[at] || "" : ""; };
+      // 같은 종류의 열이 여러 개면 "제목: 값"으로 이어 붙이고, 하나뿐이면 값만 씁니다.
+      const join = (row, kind) => {
+        const single = kinds.filter((k) => k === kind).length === 1;
+        return kinds.map((k, at) => (k === kind && row[at] ? (single ? "" : heads[at] + ": ") + row[at] : "")).filter(Boolean).join(" · ");
+      };
+      for (const row of grid.slice(headAt + 1)) {
+        const p = { name: pick(row, "name"), phone: pick(row, "phone"), week: pick(row, "week"), status: pick(row, "status"), moveIn: pick(row, "moveIn"), conditions: join(row, "cond"), memo: join(row, "memo") };
+        if (p.name || p.phone) people.push(p);
+      }
+      return people;
+    }
+
+    function decodeText(buffer) {
+      try { return new TextDecoder("utf-8", { fatal: true }).decode(buffer); }
+      catch { return new TextDecoder("euc-kr").decode(buffer); } // 한글 엑셀이 저장한 CSV
+    }
+
+    // 쉼표·탭으로 나뉜 글을 표로 바꿉니다. 따옴표 안의 쉼표와 줄바꿈을 지킵니다.
+    function parseDelimited(text) {
+      text = text.replace(/^﻿/, "");
+      const first = text.split(/\r?\n/, 1)[0];
+      const delim = first.includes("\t") ? "\t" : first.includes(",") ? "," : first.includes(";") ? ";" : "\t";
+      const rows = [];
+      let row = [], cell = "", quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (quoted) {
+          if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+          else cell += ch;
+        } else if (ch === '"' && cell === "") quoted = true;
+        else if (ch === delim) { row.push(cell.trim()); cell = ""; }
+        else if (ch === "\n" || ch === "\r") {
+          if (ch === "\r" && text[i + 1] === "\n") i++;
+          row.push(cell.trim()); rows.push(row); row = []; cell = "";
+        } else cell += ch;
+      }
+      if (cell !== "" || row.length) { row.push(cell.trim()); rows.push(row); }
+      return rows.filter((r) => r.some((c) => c !== ""));
+    }
+
+    // ── 엑셀(.xlsx) 읽기: 압축을 풀어 첫 번째 시트의 칸들을 꺼냅니다. 외부 프로그램 없이 브라우저 기능만 씁니다. ──
+    async function inflateRaw(bytes) {
+      if (typeof DecompressionStream !== "function") throw new Error("이 브라우저에서는 엑셀 파일을 바로 읽을 수 없어요. 엑셀에서 칸을 복사해 붙여 넣어 주세요.");
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+
+    async function unzip(buffer, wanted) {
+      const bytes = new Uint8Array(buffer);
+      const view = new DataView(buffer);
+      let end = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 66000); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+      }
+      if (end < 0) throw new Error("엑셀 파일이 아니거나 손상된 파일이에요.");
+      const total = view.getUint16(end + 10, true);
+      let at = view.getUint32(end + 16, true);
+      const out = new Map();
+      for (let n = 0; n < total && at + 46 <= bytes.length; n++) {
+        if (view.getUint32(at, true) !== 0x02014b50) break;
+        const method = view.getUint16(at + 10, true);
+        const size = view.getUint32(at + 20, true);
+        const nameLen = view.getUint16(at + 28, true);
+        const extraLen = view.getUint16(at + 30, true);
+        const commentLen = view.getUint16(at + 32, true);
+        const local = view.getUint32(at + 42, true);
+        const name = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + nameLen));
+        at += 46 + nameLen + extraLen + commentLen;
+        if (!wanted(name)) continue;
+        const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+        const data = bytes.subarray(start, start + size);
+        out.set(name, method === 0 ? data : await inflateRaw(data));
+      }
+      return out;
+    }
+
+    async function readXlsx(buffer) {
+      const files = await unzip(buffer, (name) => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(name));
+      const xml = (name) => { const data = files.get(name); return data ? new DOMParser().parseFromString(new TextDecoder().decode(data), "application/xml") : null; };
+      const all = (node, tag) => Array.from(node.getElementsByTagNameNS("*", tag));
+
+      // 첫 번째 시트가 어느 파일인지 찾습니다.
+      let sheetName = "";
+      const book = xml("xl/workbook.xml");
+      const rels = xml("xl/_rels/workbook.xml.rels");
+      if (book && rels) {
+        const first = all(book, "sheet")[0];
+        const rid = first ? first.getAttribute("r:id") || first.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") : "";
+        const rel = all(rels, "Relationship").find((r) => r.getAttribute("Id") === rid);
+        const target = rel ? rel.getAttribute("Target") || "" : "";
+        if (target) sheetName = target.startsWith("/") ? target.slice(1) : "xl/" + target;
+      }
+      if (!files.has(sheetName)) sheetName = [...files.keys()].filter((n) => n.startsWith("xl/worksheets/")).sort()[0] || "";
+      const sheet = xml(sheetName);
+      if (!sheet) throw new Error("엑셀 파일에서 시트를 찾지 못했어요.");
+
+      // 글자 칸은 '공유 문자열' 목록의 번호로 저장돼 있습니다. (한글 발음 표시 rPh는 뺍니다)
+      const strings = [];
+      const shared = xml("xl/sharedStrings.xml");
+      if (shared) for (const si of all(shared, "si")) strings.push(all(si, "t").filter((t) => t.parentNode.localName !== "rPh").map((t) => t.textContent).join(""));
+
+      const grid = [];
+      for (const row of all(sheet, "row")) {
+        const cells = [];
+        for (const c of all(row, "c")) {
+          const letters = (c.getAttribute("r") || "").replace(/\d/g, "");
+          let col = 0;
+          for (const ch of letters) col = col * 26 + (ch.charCodeAt(0) - 64);
+          const type = c.getAttribute("t");
+          const v = all(c, "v")[0];
+          let value;
+          if (type === "s") value = strings[Number(v ? v.textContent : -1)] || "";
+          else if (type === "inlineStr") value = all(c, "t").map((t) => t.textContent).join("");
+          else value = v ? v.textContent : "";
+          if (type !== "s" && /^[\d.]+E\+?\d+$/i.test(value)) value = String(Math.round(Number(value))); // 1.01E9처럼 적힌 큰 숫자
+          cells[letters ? col - 1 : cells.length] = value;
+        }
+        grid.push(Array.from(cells, (x) => (x == null ? "" : String(x).trim())));
+      }
+      return grid.filter((r) => r.some((c) => c !== ""));
+    }
+
+    async function readTableFile(file) {
+      if (file.size > 10 * 1024 * 1024) throw new Error("파일이 너무 커요 (10MB까지).");
+      const buffer = await file.arrayBuffer();
+      const head = new Uint8Array(buffer.slice(0, 4));
+      if (head[0] === 0x50 && head[1] === 0x4b) return readXlsx(buffer);
+      if (head[0] === 0xd0 && head[1] === 0xcf) throw new Error("예전 엑셀 형식(.xls)은 읽을 수 없어요. 엑셀에서 '다른 이름으로 저장'으로 .xlsx나 .csv로 저장해 주세요.");
+      return parseDelimited(decodeText(buffer));
+    }
+
+    async function importFromFile(file) {
+      el("imp-msg").textContent = "파일을 읽는 중이에요…";
+      try {
+        if (showPeople(gridToPeople(await readTableFile(file)), "")) el("imp-msg").textContent = "";
+      } catch (err) {
+        el("imp-msg").textContent = err.message || "파일을 읽지 못했어요.";
+      }
+    }
+
+    function importFromPaste() {
+      const text = el("imp-paste").value;
+      if (!text.trim()) { el("imp-msg").textContent = "붙여 넣은 내용이 없어요."; return; }
+      el("imp-msg").textContent = "";
+      showPeople(gridToPeople(parseDelimited(text)), "");
+    }
+
+    // ── 사진에서 읽기: 사진을 알맞은 크기로 줄여 서버로 보내면, 서버가 Claude에게 읽혀서 사람 목록을 돌려줍니다. ──
+    async function photoToBase64(file) {
+      let bitmap;
+      try { bitmap = await createImageBitmap(file); }
+      catch { throw new Error("읽을 수 없는 사진 형식이에요. JPG나 PNG로 올려 주세요."); }
+      const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+      if (!blob) throw new Error("사진을 준비하지 못했어요.");
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(binary);
+    }
+
+    async function importFromPhotos(fileList) {
+      const files = Array.from(fileList).slice(0, 5);
+      if (!files.length || imp.busy) return;
+      imp.busy = true;
+      for (const id of ["imp-file-btn", "imp-photo-btn", "imp-paste-go"]) el(id).disabled = true;
+      const people = [];
+      const notes = [];
+      try {
+        for (let i = 0; i < files.length; i++) {
+          el("imp-msg").textContent = "사진 " + files.length + "장 중 " + (i + 1) + "번째를 읽는 중이에요… (한 장에 10~30초쯤 걸려요)";
+          try {
+            const data = await api("extract", { image: { media_type: "image/jpeg", data: await photoToBase64(files[i]) } });
+            for (const p of data.people || []) people.push({ name: p.name, phone: p.phone, week: p.month && p.week ? p.month + "월 " + p.week + "주" : "", moveIn: p.move_in, conditions: p.conditions, memo: p.memo, unsure: p.unsure });
+            if (data.note) notes.push((files.length > 1 ? i + 1 + "번째 사진: " : "") + data.note);
+          } catch (err) {
+            notes.push((files.length > 1 ? i + 1 + "번째 사진: " : "") + (err.message || "읽지 못했어요."));
+          }
+        }
+      } finally {
+        imp.busy = false;
+        for (const id of ["imp-file-btn", "imp-photo-btn", "imp-paste-go"]) el(id).disabled = false;
+      }
+      el("imp-msg").textContent = "";
+      if (!people.length) { imp.rows = []; showImport("source"); el("imp-msg").textContent = notes.join(" / ") || "사진에서 예약자 정보를 찾지 못했어요."; return; }
+      showPeople(people, "사진에서 읽은 내용이라 번호가 틀릴 수 있어요. 등록하기 전에 꼭 확인해 주세요. " + notes.join(" / "));
+    }
+
+    async function runImport() {
+      if (imp.busy) return;
+      const chosen = imp.rows.filter((r) => r.on);
+      if (!chosen.length) return;
+      imp.busy = true;
+      el("imp-go").disabled = true;
+      el("imp-err").textContent = "";
+      try {
+        const data = await api("import", { rows: chosen.map((r) => {
+          const row = { name: r.name, phone: r.phone, conditions: r.conditions, memo: r.memo };
+          const week = parseWeekText(r.weekInput);
+          if (week) row.week = week;
+          if (r.status && (week || !NEEDS_WEEK.includes(r.status))) row.status = r.status;
+          return row;
+        }) });
+        for (const row of data.added || []) state.list.push(row);
+        render();
+        // 모두 등록됐으면 창을 닫고, 안 된 줄이 있으면 그 줄만 이유를 붙여 남깁니다.
+        const failed = new Map((data.results || []).filter((x) => !x.ok).map((x) => [chosen[x.index], x.message || "등록하지 못했어요"]));
+        imp.rows = imp.rows.filter((r) => failed.has(r));
+        for (const [row, message] of failed) { row.error = message; row.on = false; }
+        const done = (data.added || []).length;
+        toast(done + "명을 등록했어요" + (failed.size ? " · " + failed.size + "명은 확인이 필요해요" : ""));
+        if (imp.rows.length) { imp.note = "등록하지 못한 줄만 남겼어요. 고쳐서 다시 등록하거나 닫아 주세요."; renderImport(); } else el("dlg-import").close();
+      } catch (err) {
+        el("imp-err").textContent = err.message;
+      } finally {
+        imp.busy = false;
+        if (el("dlg-import").open) renderImport();
+      }
+    }
+
+    function downloadTemplate() {
+      const lines = ["이름,연락처,예약 주차,희망 조건,메모", "홍길동,010-0000-0000,1월 3주,둔산동 원룸 500/40,3월 초 입주", "김철수,010-0000-0001,,탄방동 1.5룸,"];
+      const blob = new Blob(["﻿" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+      const link = h("a", { href: URL.createObjectURL(blob), download: "룸즈_예약자_양식.csv" });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    }
+
     // ── 시작 ──
     function pageUrl() { return location.origin + location.pathname; }
 
@@ -687,13 +1180,24 @@
       try { await navigator.clipboard.writeText(pageUrl()); toast("주소를 복사했어요"); }
       catch { toast(pageUrl()); }
     });
-    // 창 바깥(어두운 부분)을 누르면 닫습니다.
+    el("btn-import").addEventListener("click", openImport);
+    el("imp-file-btn").addEventListener("click", () => el("imp-file").click());
+    el("imp-photo-btn").addEventListener("click", () => el("imp-photo").click());
+    el("imp-file").addEventListener("change", (e) => { const file = e.target.files[0]; e.target.value = ""; if (file) importFromFile(file); });
+    el("imp-photo").addEventListener("change", (e) => { const files = Array.from(e.target.files); e.target.value = ""; importFromPhotos(files); });
+    el("imp-paste-go").addEventListener("click", importFromPaste);
+    el("imp-template").addEventListener("click", downloadTemplate);
+    el("imp-cancel").addEventListener("click", () => el("dlg-import").close());
+    el("imp-close").addEventListener("click", () => el("dlg-import").close());
+    el("imp-back").addEventListener("click", () => { el("imp-msg").textContent = ""; showImport("source"); });
+    el("imp-go").addEventListener("click", runImport);
+    // 창 바깥(어두운 부분)을 누르면 닫습니다. (가져오기 창은 확인하던 내용이 사라지지 않게 닫기 버튼으로만 닫습니다)
     for (const id of ["dlg-edit", "dlg-members"]) el(id).addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
     // 화면으로 돌아왔을 때와 1분마다, 창을 열어 두지 않았으면 새로 불러옵니다.
     function refreshIfIdle() {
       if (document.hidden || el("view-app").hidden || state.busy) return;
-      if (el("dlg-edit").open || el("dlg-members").open) return;
+      if (el("dlg-edit").open || el("dlg-members").open || el("dlg-import").open) return;
       if (Date.now() - state.loadedAt > 30000) load(false);
     }
     document.addEventListener("visibilitychange", refreshIfIdle);
