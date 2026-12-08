@@ -620,6 +620,18 @@
         h("div", { class: "act" }, action));
     }
 
+    // 신청한 시각(정렬용). 신청서의 신청 일시가 "2026-12-08 14:36" 꼴이면 그것을, 아니면 등록한 시각을 씁니다.
+    function appliedTime(r) {
+      const a = r.form && typeof r.form.applied_at === "string" ? r.form.applied_at.trim() : "";
+      const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(a);
+      if (m) {
+        const t = Date.parse(m[1] + "-" + m[2] + "-" + m[3] + "T" + (m[4] || "00") + ":" + (m[5] || "00") + ":00+09:00");
+        if (!isNaN(t)) return t;
+      }
+      const c = Date.parse(r.created_at || "");
+      return isNaN(c) ? 0 : c;
+    }
+
     function renderGroups() {
       const rows = state.list.filter((r) => FILTERS[state.filter](r) && WHO[state.who](r)).filter(matchesQuery);
       if (!rows.length) {
@@ -642,8 +654,9 @@
         if (rank(a) !== rank(b) || rank(a) < 2) return rank(a) - rank(b);
         return closedOnly ? b.localeCompare(a) : a.localeCompare(b);
       });
+      // 묶음 안에서는: 문자 안 보낸 사람이 맨 위, 그다음부터는 단계순. 같은 단계 안에서는 최근에 신청한 사람이 위.
       el("groups").replaceChildren(...keys.map((key) => {
-        const list = groups.get(key).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || a.id - b.id);
+        const list = groups.get(key).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || appliedTime(b) - appliedTime(a) || b.id - a.id);
         return h("section", { class: "group" }, groupHead(key, list), h("div", { class: "list" }, list.map(rowNode)));
       }));
     }
@@ -1022,9 +1035,10 @@
       ["name", /이름|성함|성명|고객명|예약자|신청자|^name$/i],
       ["phone", /연락처|전화|휴대폰|핸드폰|폰번호|phone|mobile|^tel$|^번호$/i],
       ["status", /상태|진행\s*단계/],
-      ["moveIn", /입주/],
+      // 계약 만기 질문에 "(첫 입주시 '없음'으로 작성)"이라는 말이 들어 있어, 입주 시기보다 먼저 확인합니다.
       ["f:landlord", /건물주|통보/],
       ["f:lease_end", /만기/],
+      ["moveIn", /입주/],
       ["f:area", /지역의?\s*동|희망\s*동|거주하고\s*싶은|^동$/],
       ["f:rooms", /방의?\s*크기|방\s*종류/],
       ["f:deposit", /보증금/],
