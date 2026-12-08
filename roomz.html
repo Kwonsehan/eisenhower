@@ -120,6 +120,20 @@
     .st-handed_off { color: #475569; background: #e2e8f0; }
     .st-cancelled { color: #9f1239; background: #ffe4e6; }
     .st-hold { color: #57534e; background: #e7e5e4; }
+    .oc-contract { color: #166534; background: #dcfce7; }
+    .oc-no_contract { color: #475569; background: #e2e8f0; }
+    .oc-cancelled { color: #9f1239; background: #ffe4e6; }
+    .oc-postponed { color: #92400e; background: #fef3c7; }
+    .oc-no_show { color: #7c2d12; background: #ffedd5; }
+    .oc-rebook { color: #1e40af; background: #dbeafe; }
+    .dlg h3 small { font-weight: 500; color: var(--muted); }
+    .res-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin: 4px 0; }
+    .res-nums div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+    .res-nums b { display: block; font-size: 20px; }
+    .res-nums span { font-size: 12px; color: var(--muted); }
+    .res-row { display: grid; grid-template-columns: 52px 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 2px; border-top: 1px solid var(--line); cursor: pointer; }
+    .res-row .why { grid-column: 2 / -1; font-size: 12.5px; color: var(--muted); }
+    .res-row .d { font-size: 12.5px; color: var(--muted); }
     .row .name small.stale { color: #b45309; font-weight: 600; white-space: nowrap; }
     @media (prefers-color-scheme: dark) {
       .st-new { color: #93c5fd; background: #172a4d; }
@@ -130,6 +144,12 @@
       .st-handed_off { color: #cbd5e1; background: #2a3550; }
       .st-cancelled { color: #fda4af; background: #45111f; }
       .st-hold { color: #d6d3d1; background: #3a3532; }
+      .oc-contract { color: #86efac; background: #14361f; }
+      .oc-no_contract { color: #cbd5e1; background: #2a3550; }
+      .oc-cancelled { color: #fda4af; background: #45111f; }
+      .oc-postponed { color: #fcd34d; background: #3f2d0a; }
+      .oc-no_show { color: #fdba74; background: #40210f; }
+      .oc-rebook { color: #93c5fd; background: #172554; }
       .row .name small.stale { color: #fbbf24; }
     }
     .due-dot { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--warn); }
@@ -242,6 +262,7 @@
       <button id="btn-add" class="btn primary" type="button">+ 예약자 추가</button>
       <button id="btn-import" class="btn" type="button" title="엑셀이나 사진에서 가져오기" aria-label="엑셀이나 사진에서 가져오기" hidden>📥<span class="wide"> 가져오기</span></button>
       <button id="btn-members" class="btn" type="button" title="함께 보는 사람" aria-label="함께 보는 사람" hidden>👥<span class="wide"> 함께 보는 사람</span></button>
+      <button id="btn-results" class="btn" type="button" title="월별 상담 결과" aria-label="월별 상담 결과">📊<span class="wide"> 월별 결과</span></button>
       <button id="btn-refresh" class="btn" type="button" title="새로고침">↻</button>
       <a id="link-planner" class="btn" href="./" title="할 일 플래너로 가기" aria-label="할 일 플래너로 가기" hidden>🎯<span class="wide"> 플래너</span></a>
       <button id="btn-logout" class="btn" type="button">로그아웃</button>
@@ -277,6 +298,18 @@
       <div id="form-fields" class="two"></div>
       <label>그 밖의 조건<textarea id="f-cond" class="short" maxlength="1000" placeholder="신청서에 없는 희망 조건이 있으면 적어 주세요"></textarea></label>
       <label>메모<textarea id="f-memo" class="short" maxlength="1000" placeholder="통화 내용, 특이사항 등"></textarea></label>
+      <h3 id="result-head">상담 결과 <small>(중개사님 기록)</small></h3>
+      <div class="two">
+        <label>결과<select id="r-outcome"></select></label>
+        <label>상담 예약일<input id="r-date" type="date"></label>
+      </div>
+      <div class="three">
+        <label>배정자<input id="r-assignee" maxlength="20" autocomplete="off" placeholder="담당"></label>
+        <label>소통<select id="r-talked"><option value="">-</option><option value="y">ㅇ</option><option value="n">x</option></select></label>
+        <label>만남<select id="r-met"><option value="">-</option><option value="y">ㅇ</option><option value="n">x</option></select></label>
+      </div>
+      <label>결과 사유<textarea id="r-reason" class="short" maxlength="500" placeholder="미계약·취소·연기·노쇼 사유"></textarea></label>
+      <label>계약 포인트<textarea id="r-point" class="short" maxlength="500" placeholder="계약으로 이어진 이유"></textarea></label>
       <p id="edit-meta" class="hint"></p>
       <p id="edit-err" class="err"></p>
       <div class="bar">
@@ -286,6 +319,22 @@
         <button id="btn-save" class="btn primary" type="submit">저장</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- 월별 상담 결과 -->
+  <dialog id="dlg-results" class="wide">
+    <div class="dlg">
+      <h2>📊 월별 상담 결과</h2>
+      <p class="hint">중개사님이 각 사람의 '상담 결과'에 적은 내용을 달마다 모아 보여 줘요. 달은 상담 예약일(없으면 예약 주) 기준이에요.</p>
+      <label>달 고르기<select id="res-month"></select></label>
+      <div id="res-summary"></div>
+      <div id="res-list"></div>
+      <div class="bar">
+        <button id="btn-res-copy" class="btn" type="button">요약 복사</button>
+        <span class="spacer"></span>
+        <button id="btn-res-close" class="btn" type="button">닫기</button>
+      </div>
+    </div>
   </dialog>
 
   <!-- 함께 보는 사람 (대표만) -->
@@ -361,6 +410,9 @@
     const ORDER = ["new", "asked", "reserved", "confirm_sent", "confirmed", "handed_off", "cancelled", "hold"];
     const ACTIVE = ORDER.slice(0, 5);
     const NEEDS_WEEK = ["reserved", "confirm_sent", "confirmed", "handed_off"];
+    // 상담 결과 (중개사님이 적는 관리표). 계약·미계약·노쇼·취소가 적히면 서버가 진행 중 명단에서 내립니다.
+    const OUTCOME = { contract: "계약", no_contract: "미계약", cancelled: "취소", postponed: "연기", no_show: "노쇼", rebook: "재예약" };
+    const RESULT_KEYS = ["assignee", "visit_date", "talked", "met", "reason", "point"];
     // 한 번 눌러 다음 단계로 넘기는 버튼
     const NEXT = {
       new: { to: "asked", label: "문의 문자 보냄" },
@@ -497,6 +549,8 @@
       waiting: (r) => r.status === "asked" || r.status === "confirm_sent",
     };
     for (const s of ORDER) FILTERS[s] = (r) => r.status === s;
+    // 상담이 끝났다고 표시됐는데(전달 완료·상담 연결됨) 결과가 아직 안 적힌 사람
+    FILTERS.noresult = (r) => r.status === "handed_off" && !r.outcome;
     const WHO = { all: () => true, mine: (r) => !isBroker(r), broker: (r) => isBroker(r) };
 
     function count(filter, who) { return state.list.filter((r) => FILTERS[filter](r) && WHO[who || state.who](r)).length; }
@@ -526,7 +580,7 @@
     }
 
     function renderChips() {
-      const chips = [{ key: "active", label: "진행 중 전체" }].concat(ORDER.map((s) => ({ key: s, label: STATUS[s] })));
+      const chips = [{ key: "active", label: "진행 중 전체" }].concat(ORDER.map((s) => ({ key: s, label: STATUS[s] })), [{ key: "noresult", label: "결과 미기록" }]);
       el("chips").replaceChildren(...chips.map((c) =>
         h("button", { class: "chip" + (state.filter === c.key ? " on" : ""), type: "button", onclick: () => setFilter(c.key) }, c.label, h("b", { text: String(count(c.key)) }))));
     }
@@ -611,7 +665,10 @@
       // 문자 보냄 여부: '신규'는 안 보냄, '예약 문의중(연락함)'은 보냄. 눌러서 서로 바꿉니다.
       // 그다음 단계로 넘어간 사람은 진행 단계를 보여 줍니다.
       let stateNode;
-      if (r.status === "new" || r.status === "asked") {
+      if (r.outcome && OUTCOME[r.outcome]) {
+        // 상담 결과가 적힌 사람은 결과를 보여 줍니다.
+        stateNode = h("span", { class: "badge oc-" + r.outcome, text: OUTCOME[r.outcome] });
+      } else if (r.status === "new" || r.status === "asked") {
         const sent = r.status === "asked";
         const text = sent ? "문자 보냄" + (shortDate(r.contacted_at) ? " · " + shortDate(r.contacted_at) : "") : "문자 안 보냄";
         stateNode = editable
@@ -625,6 +682,7 @@
       const next = editable && !isBroker(r) && r.status !== "new" && (r.status !== "reserved" || isDue(r)) ? NEXT[r.status] : null;
       if (next) action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); quickStatus(r, next.to, e.currentTarget); } }, next.label);
       else if (editable && !isBroker(r) && r.status === "asked") action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); openEdit(r, true); } }, "예약 주 정하기");
+      else if (editable && r.status === "handed_off" && !r.outcome) action = h("button", { class: "btn small", type: "button", title: "계약·미계약·노쇼 등 상담 결과를 적어요", onclick: (e) => { e.stopPropagation(); openEdit(r, false, true); } }, "결과 적기");
       else if (editable && r.status === "hold") action = h("button", { class: "btn small", type: "button", title: "보류를 풀고 '문자 보냄' 단계로 되돌려요", onclick: (e) => { e.stopPropagation(); quickStatus(r, "asked", e.currentTarget); } }, "다시 진행");
       else if (editable && isBroker(r) && r.status === "asked") action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); quickStatus(r, "handed_off", e.currentTarget); } }, "상담 연결됨");
 
@@ -665,7 +723,7 @@
         groups.get(key).push(r);
       }
       // 지난 기록(전달 완료·취소)만 볼 때는 최근 주부터, 그 밖에는 가까운 주부터 보여 줍니다.
-      const closedOnly = state.filter === "handed_off" || state.filter === "cancelled" || state.filter === "hold";
+      const closedOnly = state.filter === "handed_off" || state.filter === "cancelled" || state.filter === "hold" || state.filter === "noresult";
       const rank = (k) => (k === "" ? 0 : k === "!broker" ? 1 : 2);
       const keys = [...groups.keys()].sort((a, b) => {
         if (rank(a) !== rank(b) || rank(a) < 2) return rank(a) - rank(b);
@@ -741,7 +799,7 @@
       select.value = current ? current.value : "";
     }
 
-    function openEdit(r, focusWeek) {
+    function openEdit(r, focusWeek, focusResult) {
       state.editing = r || null;
       const editable = canEdit();
       el("edit-title").textContent = r ? r.name + "님 #" + r.id : "예약자 추가";
@@ -763,7 +821,17 @@
           key === "must"
             ? h("textarea", { id: "ff-" + key, class: "short", maxlength: "300", disabled: !editable, text: form[key] || "" })
             : h("input", { id: "ff-" + key, maxlength: "300", autocomplete: "off", disabled: !editable, value: form[key] || "" }))));
-      for (const id of ["f-name", "f-phone", "f-cond", "f-memo", "f-status", "f-week", "f-move"]) el(id).disabled = !editable;
+      // 상담 결과 칸들
+      const res = (r && r.result) || {};
+      el("r-outcome").replaceChildren(h("option", { value: "", text: "아직 없음" }), ...Object.keys(OUTCOME).map((o) => h("option", { value: o, text: OUTCOME[o] })));
+      el("r-outcome").value = r ? r.outcome || "" : "";
+      el("r-assignee").value = res.assignee || "";
+      el("r-date").value = res.visit_date || "";
+      el("r-talked").value = res.talked || "";
+      el("r-met").value = res.met || "";
+      el("r-reason").value = res.reason || "";
+      el("r-point").value = res.point || "";
+      for (const id of ["f-name", "f-phone", "f-cond", "f-memo", "f-status", "f-week", "f-move", "r-outcome", "r-assignee", "r-date", "r-talked", "r-met", "r-reason", "r-point"]) el(id).disabled = !editable;
       el("btn-save").hidden = !editable;
       el("btn-delete").hidden = !(r && state.me.role === "owner");
       el("edit-links").hidden = !(r && r.phone);
@@ -781,6 +849,68 @@
       el("edit-err").textContent = "";
       el("dlg-edit").showModal();
       if (focusWeek) el("f-week").focus();
+      // 결과를 적으러 들어온 경우에는 상담 결과 칸이 바로 보이게 내려 줍니다.
+      if (focusResult) { el("result-head").scrollIntoView({ block: "start" }); if (editable) el("r-outcome").focus({ preventScroll: true }); }
+    }
+
+    // ── 월별 상담 결과 ──
+    function kstDay(iso) {
+      const t = Date.parse(iso || "");
+      return isNaN(t) ? "" : new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+    }
+    // 이 사람을 어느 날짜의 상담으로 볼지: 상담 예약일 → 예약 주 첫날 → 전달한 날 → 결과를 적은 날
+    function resultDay(r) {
+      return ((r.result || {}).visit_date) || r.week_start || kstDay(r.handed_off_at) || kstDay(r.outcome_at) || "";
+    }
+    // 집계에 넣을 사람: 결과가 적혔거나, 상담 예약일이 있거나, 중개사님께 넘어간 사람
+    function inResults(r) { return !!r.outcome || !!((r.result || {}).visit_date) || r.status === "handed_off"; }
+    function resultsOf(month) { return state.list.filter((r) => inResults(r) && resultDay(r).slice(0, 7) === month); }
+    function resultCounts(rows) {
+      const counts = { total: rows.length, none: 0 };
+      for (const o of Object.keys(OUTCOME)) counts[o] = 0;
+      for (const r of rows) { if (r.outcome && OUTCOME[r.outcome]) counts[r.outcome]++; else counts.none++; }
+      return counts;
+    }
+    // 중개사님이 보내 주던 요약과 같은 꼴
+    function resultText(month, rows) {
+      const c = resultCounts(rows);
+      const lines = ["룸즈 " + Number(month.slice(5)) + "월", "예약:" + c.total, "계약:" + c.contract, "미계약:" + c.no_contract, "취소:" + c.cancelled, "연기:" + c.postponed, "노쇼:" + c.no_show];
+      if (c.rebook) lines.push("재예약:" + c.rebook);
+      if (c.none) lines.push("미기록:" + c.none);
+      return lines.join("\n");
+    }
+    function renderResults() {
+      const month = el("res-month").value;
+      const rows = resultsOf(month).sort((a, b) => resultDay(a).localeCompare(resultDay(b)) || a.id - b.id);
+      const c = resultCounts(rows);
+      const cell = (label, n) => h("div", {}, h("b", { text: String(n) }), h("span", { text: label }));
+      const cells = [cell("예약", c.total), ...Object.keys(OUTCOME).filter((o) => o !== "rebook" || c.rebook).map((o) => cell(OUTCOME[o], c[o]))];
+      if (c.none) cells.push(cell("미기록", c.none));
+      // 배정자별
+      const by = new Map();
+      for (const r of rows) { const who = (r.result || {}).assignee || "배정자 없음"; const v = by.get(who) || { n: 0, contract: 0 }; v.n++; if (r.outcome === "contract") v.contract++; by.set(who, v); }
+      const byText = [...by].sort((a, b) => b[1].n - a[1].n).map(([who, v]) => who + " " + v.n + "명(계약 " + v.contract + ")").join(" · ");
+      el("res-summary").replaceChildren(h("div", { class: "res-nums" }, cells), rows.length ? h("p", { class: "hint", text: "배정자별: " + byText }) : null);
+      const mark = (v) => (v === "y" ? "ㅇ" : v === "n" ? "x" : "-");
+      el("res-list").replaceChildren(...(rows.length ? rows.map((r) => {
+        const res = r.result || {};
+        const why = [res.reason, res.point ? "계약 포인트: " + res.point : ""].filter(Boolean).join(" / ");
+        return h("div", { class: "res-row", role: "button", tabindex: "0", onclick: () => { el("dlg-results").close(); openEdit(r, false, true); } },
+          h("span", { class: "d", text: resultDay(r) ? Number(resultDay(r).slice(5, 7)) + "/" + Number(resultDay(r).slice(8, 10)) : "" }),
+          h("span", {}, r.name, h("small", { class: "d", text: "  " + (res.assignee || "") + " · 소통 " + mark(res.talked) + " · 만남 " + mark(res.met) })),
+          r.outcome && OUTCOME[r.outcome] ? h("span", { class: "badge oc-" + r.outcome, text: OUTCOME[r.outcome] }) : h("span", { class: "badge st-hold", text: "미기록" }),
+          why ? h("span", { class: "why", text: why }) : null);
+      }) : [h("div", { class: "empty", text: "이 달에는 기록된 상담이 없어요." })]));
+    }
+    function openResults() {
+      const months = new Set(state.list.filter(inResults).map((r) => resultDay(r).slice(0, 7)).filter(Boolean));
+      const thisMonth = state.today.slice(0, 7);
+      months.add(thisMonth);
+      const sorted = [...months].sort().reverse();
+      el("res-month").replaceChildren(...sorted.map((m) => h("option", { value: m, text: m.slice(0, 4) + "년 " + Number(m.slice(5)) + "월 (" + resultsOf(m).length + "명)" })));
+      el("res-month").value = resultsOf(thisMonth).length ? thisMonth : (sorted.find((m) => resultsOf(m).length) || thisMonth);
+      renderResults();
+      el("dlg-results").showModal();
     }
 
     function parseWeek(value) {
@@ -804,13 +934,21 @@
       const form = {};
       for (const [key] of FORM_FIELDS) { const v = el("ff-" + key).value.trim().replace(/\s+/g, " "); if (v) form[key] = v; }
       if (!name) { el("edit-err").textContent = "이름을 적어 주세요."; return; }
+      // 상담 결과: 값이 있는 칸만 모아 묶음째 보냅니다.
+      const outcome = el("r-outcome").value;
+      const result = {};
+      const resultInputs = { assignee: "r-assignee", visit_date: "r-date", talked: "r-talked", met: "r-met", reason: "r-reason", point: "r-point" };
+      for (const key of RESULT_KEYS) { const v = el(resultInputs[key]).value.trim().replace(/\s+/g, " "); if (v) result[key] = v; }
 
       let action, payload;
       if (!r) {
         action = "add";
         payload = { name: name, phone: phone, conditions: conditions, memo: memo, move_in: moveIn, form: form };
+        if (outcome) payload.outcome = outcome;
+        if (Object.keys(result).length) payload.result = result;
         if (weekValue) payload.week = parseWeek(weekValue);
         // 새로 넣을 때 상태를 '신규'에서 바꾸지 않았다면 서버가 주차 유무로 정하게 둡니다.
+        // (결과로 닫히는 경우에는 서버가 단계를 정합니다.)
         if (status !== "new") payload.status = status;
       } else {
         action = "update";
@@ -825,6 +963,9 @@
         const before = r.week_start ? r.week_year + "-" + r.week_month + "-" + r.week_no : "";
         if (weekValue !== before) payload.week = parseWeek(weekValue);
         if (status !== r.status) payload.status = status;
+        if (outcome !== (r.outcome || "")) payload.outcome = outcome;
+        const sameResult = RESULT_KEYS.every((key) => (result[key] || "") === ((r.result || {})[key] || ""));
+        if (!sameResult) payload.result = result;
         if (Object.keys(payload).length === 1) { el("dlg-edit").close(); return; }
       }
       state.busy = true;
@@ -1367,6 +1508,15 @@
       if (!confirm("로그아웃할까요?")) return;
       await sb.auth.signOut({ scope: "local" });
       show("login");
+    });
+    el("btn-results").addEventListener("click", openResults);
+    el("res-month").addEventListener("change", renderResults);
+    el("btn-res-close").addEventListener("click", () => el("dlg-results").close());
+    el("btn-res-copy").addEventListener("click", async () => {
+      const month = el("res-month").value;
+      const text = resultText(month, resultsOf(month));
+      try { await navigator.clipboard.writeText(text); toast("요약을 복사했어요"); }
+      catch (e) { prompt("아래 내용을 복사하세요", text); }
     });
     el("btn-refresh").addEventListener("click", async () => { await load(false); if (!el("view-app").hidden) toast("새로 불러왔어요"); });
     el("btn-add").addEventListener("click", () => openEdit(null));
