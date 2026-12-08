@@ -119,6 +119,8 @@
     .st-confirmed { color: #15803d; background: #dcfce7; }
     .st-handed_off { color: #475569; background: #e2e8f0; }
     .st-cancelled { color: #9f1239; background: #ffe4e6; }
+    .st-hold { color: #57534e; background: #e7e5e4; }
+    .row .name small.stale { color: #b45309; font-weight: 600; white-space: nowrap; }
     @media (prefers-color-scheme: dark) {
       .st-new { color: #93c5fd; background: #172a4d; }
       .st-asked { color: #fde047; background: #3a3210; }
@@ -127,6 +129,8 @@
       .st-confirmed { color: #86efac; background: #12351f; }
       .st-handed_off { color: #cbd5e1; background: #2a3550; }
       .st-cancelled { color: #fda4af; background: #45111f; }
+      .st-hold { color: #d6d3d1; background: #3a3532; }
+      .row .name small.stale { color: #fbbf24; }
     }
     .due-dot { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--warn); }
     .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
@@ -352,8 +356,9 @@
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0dWFucmpqZHpzdHF6b2l0ZXNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2MjEyMzgsImV4cCI6MjEwNTE5NzIzOH0.DVjT-eFQQOhMF2bFisdh-INm1EbWMH3-swQ1hKdsxvw";
     const API_URL = SUPABASE_URL + "/functions/v1/roomz-dashboard";
 
-    const STATUS = { new: "신규", asked: "예약 문의중", reserved: "예약", confirm_sent: "확인 연락중", confirmed: "확정", handed_off: "전달 완료", cancelled: "취소" };
-    const ORDER = ["new", "asked", "reserved", "confirm_sent", "confirmed", "handed_off", "cancelled"];
+    const STATUS = { new: "신규", asked: "예약 문의중", reserved: "예약", confirm_sent: "확인 연락중", confirmed: "확정", handed_off: "전달 완료", cancelled: "취소", hold: "보류" };
+    // 보류(hold): 문자를 보낸 뒤 3주 넘게 진전이 없으면 매일 아침 저절로 옮겨집니다. 평소 화면에서는 빠지고, [보류]를 눌러야 보입니다.
+    const ORDER = ["new", "asked", "reserved", "confirm_sent", "confirmed", "handed_off", "cancelled", "hold"];
     const ACTIVE = ORDER.slice(0, 5);
     const NEEDS_WEEK = ["reserved", "confirm_sent", "confirmed", "handed_off"];
     // 한 번 눌러 다음 단계로 넘기는 버튼
@@ -584,6 +589,17 @@
       return isNaN(d) ? "" : new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" }).format(d).replace(/\s/g, "").replace(/\.$/, "").replace(".", "/");
     }
 
+    // 놓치기 쉬운 사람 표시: 문자를 보낸 뒤 3일 넘게 그대로이거나, 중개사님 담당인데 2일 넘게 연락 전인 사람은 "○일째"를 붙입니다.
+    function daysSince(iso) {
+      const t = Date.parse(iso || "");
+      return isNaN(t) ? 0 : Math.floor((Date.now() - t) / 86400000);
+    }
+    function staleDays(r) {
+      if (r.status === "asked" && daysSince(r.contacted_at) >= 3) return daysSince(r.contacted_at);
+      if (r.status === "new" && isBroker(r) && daysSince(r.created_at) >= 2) return daysSince(r.created_at);
+      return 0;
+    }
+
     function rowNode(r) {
       const editable = canEdit();
       // 문자 버튼: 번호가 있을 때만. 누른 사람을 기억해 두었다가, 화면으로 돌아오면 보냈는지 묻습니다.
@@ -609,10 +625,11 @@
       const next = editable && !isBroker(r) && r.status !== "new" && (r.status !== "reserved" || isDue(r)) ? NEXT[r.status] : null;
       if (next) action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); quickStatus(r, next.to, e.currentTarget); } }, next.label);
       else if (editable && !isBroker(r) && r.status === "asked") action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); openEdit(r, true); } }, "예약 주 정하기");
+      else if (editable && r.status === "hold") action = h("button", { class: "btn small", type: "button", title: "보류를 풀고 '문자 보냄' 단계로 되돌려요", onclick: (e) => { e.stopPropagation(); quickStatus(r, "asked", e.currentTarget); } }, "다시 진행");
       else if (editable && isBroker(r) && r.status === "asked") action = h("button", { class: "btn small", type: "button", onclick: (e) => { e.stopPropagation(); quickStatus(r, "handed_off", e.currentTarget); } }, "상담 연결됨");
 
       return h("div", { class: "row", role: "button", tabindex: "0", onclick: () => openEdit(r), onkeydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) openEdit(r); } },
-        h("div", { class: "name" }, r.name, h("small", { text: "#" + r.id })),
+        h("div", { class: "name" }, r.name, h("small", { text: "#" + r.id }), staleDays(r) ? h("small", { class: "stale", title: "이 단계에 머문 날 수", text: "⏰ " + staleDays(r) + "일째" }) : null),
         h("div", { class: "phone" }, r.phone ? h("a", { href: "tel:" + r.phone, onclick: (e) => e.stopPropagation(), text: formatPhone(r.phone) }) : h("span", { class: "who", text: "번호 없음" })),
         h("div", { class: "move" }, h("span", { class: "mv mv-" + (r.move_in || "none"), text: MOVE_IN[r.move_in] || "시기 미정" })),
         h("div", { class: "smsbtn" }, sms),
@@ -648,7 +665,7 @@
         groups.get(key).push(r);
       }
       // 지난 기록(전달 완료·취소)만 볼 때는 최근 주부터, 그 밖에는 가까운 주부터 보여 줍니다.
-      const closedOnly = state.filter === "handed_off" || state.filter === "cancelled";
+      const closedOnly = state.filter === "handed_off" || state.filter === "cancelled" || state.filter === "hold";
       const rank = (k) => (k === "" ? 0 : k === "!broker" ? 1 : 2);
       const keys = [...groups.keys()].sort((a, b) => {
         if (rank(a) !== rank(b) || rank(a) < 2) return rank(a) - rank(b);
