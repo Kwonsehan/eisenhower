@@ -53,7 +53,7 @@
     .who { color: var(--muted); font-size: 13px; }
 
     /* 한눈에 보는 숫자 */
-    .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
     .tile { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
     .tile .num { font-size: 26px; font-weight: 800; line-height: 1.1; }
     .tile .lab { font-size: 13px; font-weight: 600; }
@@ -127,6 +127,64 @@
     .oc-no_show { color: #7c2d12; background: #ffedd5; }
     .oc-rebook { color: #1e40af; background: #dbeafe; }
     .dlg h3 small { font-weight: 500; color: var(--muted); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 2px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+    .tabs button { border: 0; background: none; padding: 10px 14px; font-size: 15px; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
+    .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+    .tabs button b { font-weight: 700; margin-left: 5px; font-size: 12px; background: var(--soft); color: var(--accent); border-radius: 999px; padding: 1px 7px; }
+    .tabs button b.warn { background: var(--warn-soft); color: var(--warn); }
+    .office-note { color: var(--muted); font-size: 13px; margin: 0 2px 10px; }
+    .ocard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; display: grid; gap: 8px; }
+    .ocard .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ocard .head .nm { font-weight: 700; font-size: 16px; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; text-align: left; }
+    .ocard .head .nm small { color: var(--muted); font-weight: 500; margin-left: 4px; }
+    .ocard .head .sp { flex: 1; }
+    .ocard .sub { color: var(--muted); font-size: 13px; }
+    .ocard .sub a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .ocard .fields { display: grid; grid-template-columns: 110px 150px auto auto minmax(120px, 170px) minmax(0, 1fr); gap: 8px 10px; align-items: end; }
+    .ocard label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
+    .ocard input, .ocard select, .ocard textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 14px; color: var(--text); min-width: 0; width: 100%; }
+    .ocard textarea { resize: vertical; min-height: 36px; height: 36px; }
+    .ocard .yn { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .ocard .yn button { border: 0; background: var(--bg); padding: 7px 12px; font-size: 14px; font-weight: 700; color: var(--muted); }
+    .ocard .yn button + button { border-left: 1px solid var(--line); }
+    .ocard .yn button.on { background: var(--accent); color: var(--accent-ink); }
+    .ocard .yn button:disabled, .ocard input:disabled, .ocard select:disabled, .ocard textarea:disabled { opacity: .7; }
+    .ocard .wide2 { grid-column: 1 / -1; display: grid; gap: 8px; }
+    .ocard .wide2:has(> label[hidden] + label[hidden]) { display: none; }
+    .ocard .saved { font-size: 12px; color: var(--muted); min-width: 52px; text-align: right; }
+    .datebtn { text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+    .datebtn.empty { color: var(--muted); }
+    .cal-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 8px; }
+    .cal-nav b { min-width: 110px; text-align: center; font-size: 16px; }
+    .cal-nav button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 4px 12px; font-size: 18px; line-height: 1; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .cal-grid .dow { text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); padding: 2px 0; }
+    .cal-grid .day { border: 1px solid var(--line); background: var(--card); border-radius: 8px; min-height: 84px; padding: 4px 5px; text-align: left; display: flex; flex-direction: column; gap: 2px; overflow: hidden; font-size: 12px; color: var(--text); }
+    .cal-grid .day.out { visibility: hidden; }
+    .cal-grid .day .n { font-weight: 700; font-size: 12.5px; }
+    .cal-grid .day.today .n { color: var(--accent); }
+    .cal-grid .day.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--soft); }
+    .cal-grid .ev { display: block; border-left: 3px solid var(--muted); background: var(--bg); border-radius: 4px; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-grid .ev.old { opacity: .45; text-decoration: line-through; }
+    .cal-grid .more { color: var(--muted); }
+    .cal-grid.pick .day { min-height: 46px; align-items: center; justify-content: center; cursor: pointer; }
+    .cal-grid.pick .day.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .cal-grid.pick .day .cnt { font-size: 10.5px; color: var(--muted); }
+    .cal-grid.pick .day.on .cnt { color: var(--accent-ink); opacity: .85; }
+    .as-0 { border-left-color: #4f46e5 !important; } .as-1 { border-left-color: #059669 !important; } .as-2 { border-left-color: #d97706 !important; }
+    .as-3 { border-left-color: #db2777 !important; } .as-4 { border-left-color: #0891b2 !important; } .as-5 { border-left-color: #7c3aed !important; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 5px; vertical-align: baseline; }
+    .dot.as-0 { background: #4f46e5; } .dot.as-1 { background: #059669; } .dot.as-2 { background: #d97706; }
+    .dot.as-3 { background: #db2777; } .dot.as-4 { background: #0891b2; } .dot.as-5 { background: #7c3aed; }
+    .cal-day-list { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px 8px; }
+    .cal-day-list h3 { font-size: 15px; margin: 10px 0 4px; }
+    .cal-item { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
+    .cal-item .t { font-weight: 700; min-width: 44px; }
+    .cal-item.old { opacity: .55; }
+    .picked { display: grid; grid-template-columns: minmax(0, 1fr) 138px auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+    .picked input { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 14px; color: var(--text); }
+    .as-edit { display: flex; gap: 8px; }
+    .as-edit input { flex: 1; min-width: 0; }
     .res-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin: 4px 0; }
     .res-nums div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
     .res-nums b { display: block; font-size: 20px; }
@@ -174,6 +232,16 @@
       .row .act:empty { display: none; }
       .sent { padding: 4px 10px; }
       .dlg .three { grid-template-columns: 1fr 1fr; }
+      .tabs { gap: 0; }
+      .tabs button { padding: 9px 5px; font-size: 13px; }
+      .tabs button b { margin-left: 3px; padding: 1px 5px; font-size: 11px; }
+      .ocard .fields { grid-template-columns: 1fr 1fr; }
+      .ocard .fields .f-out { grid-column: 1 / -1; }
+      .ocard .fields .fill { display: none; }
+      .cal-grid { gap: 2px; }
+      .cal-grid .day { min-height: 58px; padding: 3px; }
+      .cal-grid .ev { font-size: 0; padding: 0; height: 6px; border-radius: 3px; border-left-width: 14px; background: none; }
+      .cal-grid .more { font-size: 10px; }
     }
 
     /* 고치는 창 */
@@ -267,13 +335,23 @@
       <a id="link-planner" class="btn" href="./" title="할 일 플래너로 가기" aria-label="할 일 플래너로 가기" hidden>🎯<span class="wide"> 플래너</span></a>
       <button id="btn-logout" class="btn" type="button">로그아웃</button>
     </header>
+    <nav id="tabs" class="tabs" aria-label="화면 고르기"></nav>
     <section id="tiles" class="tiles" aria-label="한눈에 보기"></section>
-    <div class="controls">
-      <div id="seg-who" class="seg" role="group" aria-label="담당별로 보기"></div>
+    <p id="office-note" class="office-note" hidden>중개사무소로 연락처가 넘어간 분들이에요. 줄에서 바로 만남 여부, 결과, 사유, 계약 포인트를 적으면 저절로 저장돼요. 이름을 누르면 신청서 전체 내용이 보여요.</p>
+    <div id="controls" class="controls">
+      <div id="seg-who" class="seg" role="group" aria-label="담당별로 보기" hidden></div>
       <input id="search" type="search" placeholder="이름이나 전화번호로 찾기" autocomplete="off">
     </div>
     <nav id="chips" class="chips" aria-label="상태로 걸러 보기"></nav>
     <main id="groups"></main>
+    <main id="office" hidden></main>
+    <main id="calendar" hidden>
+      <p class="office-note">배정자별 상담 일정이에요. 같은 날 같은 시간이라도 배정자가 다르면 함께 잡을 수 있어요. 날짜를 누르면 그날 상담이 아래에 나와요.</p>
+      <nav id="cal-who" class="chips" aria-label="배정자로 걸러 보기"></nav>
+      <div class="cal-nav"><button id="cal-prev" type="button" aria-label="이전 달">‹</button><b id="cal-month"></b><button id="cal-next" type="button" aria-label="다음 달">›</button></div>
+      <div id="cal-grid" class="cal-grid"></div>
+      <div id="cal-day" class="cal-day-list"></div>
+    </main>
     <p id="foot" class="foot"></p>
   </div>
 
@@ -301,10 +379,10 @@
       <h3 id="result-head">상담 결과 <small>(중개사님 기록)</small></h3>
       <div class="two">
         <label>결과<select id="r-outcome"></select></label>
-        <label>상담 예약일<input id="r-date" type="date"></label>
+        <label>상담 예약일<button id="r-date" class="datebtn" type="button"></button></label>
       </div>
       <div class="three">
-        <label>배정자<input id="r-assignee" maxlength="20" autocomplete="off" placeholder="담당"></label>
+        <label>배정자<select id="r-assignee"></select></label>
         <label>소통<select id="r-talked"><option value="">-</option><option value="y">ㅇ</option><option value="n">x</option></select></label>
         <label>만남<select id="r-met"><option value="">-</option><option value="y">ㅇ</option><option value="n">x</option></select></label>
       </div>
@@ -319,6 +397,23 @@
         <button id="btn-save" class="btn primary" type="submit">저장</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- 상담 예약일 고르기 (여러 날 체크) -->
+  <dialog id="dlg-dates">
+    <div class="dlg">
+      <h2>📅 상담 예약일</h2>
+      <p class="hint">날짜를 누르면 체크돼요. 미룬 경우 새 날짜를 더 체크하면 둘 다 남고, 가장 늦은 날이 지금 예약일이에요. 날짜 아래 숫자는 그날 이미 잡힌 다른 상담 수예요.</p>
+      <div class="cal-nav"><button id="dates-prev" type="button" aria-label="이전 달">‹</button><b id="dates-month"></b><button id="dates-next" type="button" aria-label="다음 달">›</button></div>
+      <div id="dates-grid" class="cal-grid pick"></div>
+      <div id="dates-list"></div>
+      <div class="bar">
+        <button id="dates-clear" class="btn" type="button">모두 지우기</button>
+        <span class="spacer"></span>
+        <button id="dates-cancel" class="btn" type="button">닫기</button>
+        <button id="dates-ok" class="btn primary" type="button">확인</button>
+      </div>
+    </div>
   </dialog>
 
   <!-- 월별 상담 결과 -->
@@ -343,6 +438,9 @@
       <h2>👥 함께 보는 사람</h2>
       <p class="hint">여기에 Google 이메일을 등록한 사람만 이 명단을 볼 수 있어요. 등록한 뒤 이 페이지 주소를 보내 주면, 그 Google 계정으로 로그인해서 봅니다.</p>
       <div id="member-list"></div>
+      <h3>배정자 목록</h3>
+      <p class="hint">중개사무소에서 상담을 맡는 분들의 이름을 쉼표로 나눠 적어 주세요. '중개사무소 전달완료' 탭에서 배정자를 고르는 보기로 나와요.</p>
+      <div class="as-edit"><input id="as-names" maxlength="300" placeholder="예: 김○○, 이○○" autocomplete="off"><button id="btn-as-save" class="btn" type="button">저장</button></div>
       <form id="form-member" style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px">
         <label>Google 이메일<input id="m-email" type="email" maxlength="200" placeholder="example@gmail.com" required autocomplete="off"></label>
         <div class="two">
@@ -412,7 +510,29 @@
     const NEEDS_WEEK = ["reserved", "confirm_sent", "confirmed", "handed_off"];
     // 상담 결과 (중개사님이 적는 관리표). 계약·미계약·노쇼·취소가 적히면 서버가 진행 중 명단에서 내립니다.
     const OUTCOME = { contract: "계약", no_contract: "미계약", cancelled: "취소", postponed: "연기", no_show: "노쇼", rebook: "재예약" };
-    const RESULT_KEYS = ["assignee", "visit_date", "talked", "met", "reason", "point"];
+    const RESULT_KEYS = ["assignee", "visit_dates", "visit_date", "talked", "met", "reason", "point"];
+    // 예약일 목록. 하나하나는 "2026-12-14" 또는 시간까지 "2026-12-14 15:30". 미루면 여러 개가 되고, 가장 늦은 것이 지금 예약일입니다.
+    function datesOf(res) {
+      const raw = (res && (res.visit_dates || res.visit_date)) || "";
+      return raw ? raw.split(",").map((x) => x.trim()).filter(Boolean).sort() : [];
+    }
+    function dateLabel(entry) { return Number(entry.slice(5, 7)) + "/" + Number(entry.slice(8, 10)) + (entry.length > 10 ? " " + entry.slice(11) : ""); }
+    function datesText(list) { return list.map(dateLabel).join(" → "); }
+    // 기록 묶음을 비교·저장하기 좋게 맞춥니다: 예약일은 목록과 가장 늦은 날을 함께 적습니다.
+    function withDates(result, list) {
+      const out = Object.assign({}, result);
+      delete out.visit_dates; delete out.visit_date;
+      if (list.length) { out.visit_dates = list.join(","); out.visit_date = list[list.length - 1].slice(0, 10); }
+      return out;
+    }
+    // 배정자를 고르는 칸: 등록된 배정자 목록 + (목록에 없는 예전 값이 있으면 그것도)
+    function fillAssignees(select, current) {
+      const names = state.assignees.slice();
+      if (current && !names.includes(current)) names.push(current);
+      select.replaceChildren(h("option", { value: "", text: "-" }), ...names.map((n) => h("option", { value: n, text: n })));
+      select.value = current || "";
+    }
+    function assigneeClass(name) { const at = state.assignees.indexOf(name); return at >= 0 ? "as-" + (at % 6) : ""; }
     // 한 번 눌러 다음 단계로 넘기는 버튼
     const NEXT = {
       new: { to: "asked", label: "문의 문자 보냄" },
@@ -429,9 +549,17 @@
       ["age", "나이"], ["gender", "성별"], ["source", "알게 된 경로"], ["lease_end", "계약 만기일"], ["landlord", "건물주 통보 여부"], ["applied_at", "신청 일시"],
     ];
 
-    const state = { me: null, today: "", lead: 14, list: [], members: [], filter: "active", who: "all", query: "", loadedAt: 0, editing: null, busy: false, sms: { ask: "", confirm: "" }, pendingSms: null };
+    const state = { tab: "", officeFilter: "todo", assignees: [], calYm: "", calDay: "", calWho: "all", editDates: [], me: null, today: "", lead: 14, list: [], members: [], filter: "active", who: "all", query: "", loadedAt: 0, editing: null, busy: false, sms: { ask: "", confirm: "" }, pendingSms: null };
 
     function isBroker(r) { return r.move_in === "now" || r.move_in === "within"; }
+
+    // 중개사무소로 연락처가 넘어간 사람인지. 이 사람들은 '중개사무소 전달완료' 탭에서 관리합니다.
+    //  - 즉시·한 달 이내 신청자 (신청이 들어오면 바로 중개사님께 전달됨)
+    //  - 확인 연락에 답이 와서 명단을 전달한 사람 (전달 완료)
+    //  - 상담 결과나 상담 예약일이 이미 적힌 사람
+    function delivered(r) {
+      return isBroker(r) || r.status === "handed_off" || !!r.outcome || !!((r.result || {}).visit_date);
+    }
 
     // 희망 조건 한 줄: 따로 적은 것이 있으면 그것을, 없으면 신청서 항목으로 만듭니다.
     function summaryOf(conditions, form) {
@@ -532,6 +660,7 @@
         state.sms = data.sms || { ask: "", confirm: "" };
         state.list = data.reservations || [];
         state.members = data.members || [];
+        state.assignees = data.assignees || [];
         state.loadedAt = Date.now();
         render();
         show("app");
@@ -553,16 +682,15 @@
     FILTERS.noresult = (r) => r.status === "handed_off" && !r.outcome;
     const WHO = { all: () => true, mine: (r) => !isBroker(r), broker: (r) => isBroker(r) };
 
-    function count(filter, who) { return state.list.filter((r) => FILTERS[filter](r) && WHO[who || state.who](r)).length; }
+    function count(filter, who) { return state.list.filter((r) => !delivered(r) && FILTERS[filter](r) && WHO[who || state.who](r)).length; }
 
     function setFilter(filter, who) { state.filter = filter; if (who) state.who = who; render(); }
 
     function renderTiles() {
       const tiles = [
-        { key: "new", who: "mine", label: "문자 보낼 사람", sub: "한 달 이후 · 대표 담당", alert: true },
-        { key: "new", who: "broker", label: "연락할 사람", sub: "즉시·한 달 이내 · 중개사님 담당", alert: true },
+        { key: "new", who: "all", label: "문자 보낼 사람", sub: "한 달 이후 · 새 신청", alert: true },
         { key: "due", who: "all", label: "확인 연락할 때", sub: "예약 주가 2주 안", alert: true },
-        { key: "waiting", who: "mine", label: "회신 기다리는 중", sub: "문자 보내고 답 대기" },
+        { key: "waiting", who: "all", label: "회신 기다리는 중", sub: "문자 보내고 답 대기" },
         { key: "confirmed", who: "all", label: "중개사 전달 대기", sub: "확정된 사람" },
       ];
       el("tiles").replaceChildren(...tiles.map((t) => {
@@ -580,7 +708,8 @@
     }
 
     function renderChips() {
-      const chips = [{ key: "active", label: "진행 중 전체" }].concat(ORDER.map((s) => ({ key: s, label: STATUS[s] })), [{ key: "noresult", label: "결과 미기록" }]);
+      // 전달 완료된 사람은 '중개사무소 전달완료' 탭에 있으므로 여기서는 그 단추를 빼 둡니다.
+      const chips = [{ key: "active", label: "진행 중 전체" }].concat(ORDER.filter((s) => s !== "handed_off").map((s) => ({ key: s, label: STATUS[s] })));
       el("chips").replaceChildren(...chips.map((c) =>
         h("button", { class: "chip" + (state.filter === c.key ? " on" : ""), type: "button", onclick: () => setFilter(c.key) }, c.label, h("b", { text: String(count(c.key)) }))));
     }
@@ -708,7 +837,7 @@
     }
 
     function renderGroups() {
-      const rows = state.list.filter((r) => FILTERS[state.filter](r) && WHO[state.who](r)).filter(matchesQuery);
+      const rows = state.list.filter((r) => !delivered(r) && FILTERS[state.filter](r) && WHO[state.who](r)).filter(matchesQuery);
       if (!rows.length) {
         const text = state.list.length === 0 ? "아직 등록된 예약자가 없어요. 텔레그램 비서에게 신청 내용을 붙여 넣거나, 위의 [+ 예약자 추가]로 넣을 수 있어요."
           : state.query ? "찾는 사람이 없어요." : "여기에 해당하는 사람이 없어요.";
@@ -736,6 +865,235 @@
       }));
     }
 
+    // ── 중개사무소 전달완료 탭 ──
+    // 걸러 보기: 결과 적을 사람 / 결과별 / 보류·취소(결과 없이 접힌 사람) / 전체
+    const OFFICE_FILTERS = {
+      todo: (r) => !r.outcome && r.status !== "cancelled" && r.status !== "hold",
+      closed: (r) => !r.outcome && (r.status === "cancelled" || r.status === "hold"),
+      all: () => true,
+    };
+    for (const o of Object.keys(OUTCOME)) OFFICE_FILTERS[o] = (r) => r.outcome === o;
+    function officeRows(filter) { return state.list.filter((r) => delivered(r) && OFFICE_FILTERS[filter](r)); }
+
+    function setTab(tab) {
+      state.tab = tab;
+      try { localStorage.setItem("roomz-tab", tab); } catch (e) { /* 저장소를 못 쓰는 환경 */ }
+      render();
+    }
+    function renderTabs() {
+      const mine = state.list.filter((r) => !delivered(r) && ACTIVE.includes(r.status)).length;
+      const todo = officeRows("todo").length;
+      el("tabs").replaceChildren(
+        h("button", { class: state.tab === "mine" ? "on" : "", type: "button", onclick: () => setTab("mine") }, "예약자 관리", h("b", { text: String(mine) })),
+        h("button", { class: state.tab === "office" ? "on" : "", type: "button", onclick: () => setTab("office") }, "중개사무소 전달완료", h("b", { class: todo ? "warn" : "", title: "결과를 아직 안 적은 사람", text: String(todo) })),
+        h("button", { class: state.tab === "cal" ? "on" : "", type: "button", onclick: () => setTab("cal") }, "상담 달력", h("b", { title: "오늘 상담 수", text: String(calendarEntries().filter((e) => e.day === state.today && e.current).length) })));
+    }
+    function renderOfficeChips() {
+      const chips = [{ key: "todo", label: "결과 적을 사람" }].concat(
+        Object.keys(OUTCOME).map((o) => ({ key: o, label: OUTCOME[o] })),
+        [{ key: "closed", label: "보류·취소" }, { key: "all", label: "전체" }]);
+      el("chips").replaceChildren(...chips.filter((c) => !(["rebook", "closed"].includes(c.key)) || officeRows(c.key).length || state.officeFilter === c.key).map((c) =>
+        h("button", { class: "chip" + (state.officeFilter === c.key ? " on" : ""), type: "button", onclick: () => { state.officeFilter = c.key; render(); } }, c.label, h("b", { text: String(officeRows(c.key).length) }))));
+    }
+
+    // 한 사람의 기록 줄. 엑셀의 한 줄처럼 여기서 바로 고치고, 고치는 대로 저장합니다.
+    function officeCard(r) {
+      const editable = canEdit();
+      // 아직 서버 답이 오기 전에 다른 칸을 고쳐도 앞의 값이 지워지지 않도록, 이 줄의 기록을 따로 들고 있습니다.
+      const draft = Object.assign({}, r.result || {});
+      const saved = h("span", { class: "saved" });
+      const badge = h("span", { class: "badge" });
+      const reason = h("textarea", { maxlength: "500", placeholder: "미계약·취소·연기·노쇼 사유", disabled: !editable, text: draft.reason || "" });
+      const point = h("textarea", { maxlength: "500", placeholder: "계약으로 이어진 이유", disabled: !editable, text: draft.point || "" });
+      const reasonBox = h("label", { class: "f-reason" }, "결과 사유", reason);
+      const pointBox = h("label", { class: "f-point" }, "계약 포인트", point);
+      const outcome = h("select", { disabled: !editable }, h("option", { value: "", text: "아직 없음" }), ...Object.keys(OUTCOME).map((o) => h("option", { value: o, text: OUTCOME[o] })));
+      outcome.value = r.outcome || "";
+      const yn = (key) => {
+        const mk = (val, label) => h("button", { type: "button", disabled: !editable, onclick: () => { draft[key] = draft[key] === val ? "" : val; paint(); save(key === "talked" && draft[key] === "y" && r.status === "new" ? { status: "asked" } : {}); } }, label);
+        const yes = mk("y", "ㅇ"), no = mk("n", "x");
+        return { node: h("span", { class: "yn" }, yes, no), paint: () => { yes.className = draft[key] === "y" ? "on" : ""; no.className = draft[key] === "n" ? "on" : ""; } };
+      };
+      const talked = yn("talked"), met = yn("met");
+      function paint() {
+        const o = outcome.value;
+        badge.className = "badge " + (o ? "oc-" + o : r.status === "hold" || r.status === "cancelled" ? "st-" + r.status : "st-hold");
+        badge.textContent = o ? OUTCOME[o] : r.status === "hold" ? "보류" : r.status === "cancelled" ? "취소됨" : "결과 미기록";
+        // 계약이면 계약 포인트를, 그 밖의 결과면 사유를 적는 칸을 보여 줍니다. (이미 적힌 내용이 있으면 항상 보여 줌)
+        pointBox.hidden = !(o === "contract" || draft.point);
+        reasonBox.hidden = !((o && o !== "contract") || draft.reason);
+        talked.paint(); met.paint();
+      }
+      async function save(extra) {
+        if (!editable) return;
+        const result = {};
+        for (const key of RESULT_KEYS) { const v = String(draft[key] || "").trim().replace(/\s+/g, " "); if (v) result[key] = v; }
+        const payload = Object.assign({ id: r.id, result: result }, extra || {});
+        if (outcome.value !== (r.outcome || "")) payload.outcome = outcome.value;
+        saved.textContent = "저장 중…";
+        try {
+          const data = await api("update", payload);
+          // 화면을 통째로 다시 그리지 않고 이 사람의 값만 바꿉니다. (적는 도중에 줄이 움직이지 않게)
+          Object.assign(r, data.reservation);
+          saved.textContent = "저장됨 ✓";
+          paint(); renderTabs(); renderOfficeChips();
+        } catch (err) {
+          saved.textContent = "";
+          toast(err.message);
+          render();
+        }
+      }
+      const assignee = h("select", { disabled: !editable });
+      fillAssignees(assignee, draft.assignee || "");
+      // 예약일: 누르면 달력이 열리고 여러 날을 체크할 수 있습니다.
+      const date = h("button", { class: "datebtn", type: "button", disabled: !editable });
+      const paintDate = () => { const list = datesOf(draft); date.textContent = list.length ? datesText(list) : "날짜 고르기"; date.className = "datebtn" + (list.length ? "" : " empty"); date.title = list.length > 1 ? "미룬 날짜 포함: " + datesText(list) : ""; };
+      paintDate();
+      assignee.addEventListener("change", () => { draft.assignee = assignee.value; save(); });
+      date.addEventListener("click", () => openDates(datesOf(draft), r.id, (list) => {
+        const next = withDates(draft, list);
+        delete draft.visit_dates; delete draft.visit_date;
+        Object.assign(draft, next);
+        paintDate(); save();
+      }));
+      reason.addEventListener("change", () => { draft.reason = reason.value; save(); });
+      point.addEventListener("change", () => { draft.point = point.value; save(); });
+      outcome.addEventListener("change", () => { paint(); save(); });
+      paint();
+      // 어떻게 넘어온 사람인지: 즉시·한 달 이내 신청, 또는 예약 주
+      const how = isBroker(r) ? MOVE_IN[r.move_in] + " 신청" : (r.week_start ? weekLabel(r) + " 예약" : MOVE_IN[r.move_in] || "");
+      const applied = shortDate(r.created_at);
+      const wish = summaryOf(r.conditions, r.form);
+      return h("div", { class: "ocard" },
+        h("div", { class: "head" },
+          h("button", { class: "nm", type: "button", title: "신청서 전체 내용 보기", onclick: () => openEdit(r) }, r.name, h("small", { text: "#" + r.id })),
+          h("span", { class: "mv mv-" + (r.move_in || "none"), text: how || "시기 미정" }),
+          h("span", { class: "sp" }), saved, badge),
+        h("div", { class: "sub" },
+          r.phone ? h("a", { href: "tel:" + r.phone, text: formatPhone(r.phone) }) : "번호 없음",
+          applied ? " · " + applied + " 신청" : "", wish ? " · " + wish : ""),
+        h("div", { class: "fields" },
+          h("label", {}, "배정자", assignee),
+          h("label", {}, "예약일", date),
+          h("label", {}, "소통", talked.node),
+          h("label", {}, "만남", met.node),
+          h("label", { class: "f-out" }, "결과", outcome),
+          h("span", { class: "fill" }),
+          h("div", { class: "wide2" }, reasonBox, pointBox)));
+    }
+
+    function renderOffice() {
+      const rows = officeRows(state.officeFilter).filter(matchesQuery);
+      if (!rows.length) {
+        const text = state.query ? "찾는 사람이 없어요."
+          : state.officeFilter === "todo" ? "결과를 적을 사람이 없어요. 모두 기록됐어요 👍" : "여기에 해당하는 사람이 없어요.";
+        el("office").replaceChildren(h("div", { class: "empty", text: text }));
+        return;
+      }
+      // 결과 적을 사람은 최근에 넘어온 사람부터, 기록된 사람은 상담한 날이 최근인 사람부터
+      const key = (r) => (state.officeFilter === "todo" ? "" : resultDay(r));
+      rows.sort((a, b) => key(b).localeCompare(key(a)) || appliedTime(b) - appliedTime(a) || b.id - a.id);
+      el("office").replaceChildren(...rows.map(officeCard));
+    }
+
+    // ── 상담 일정 (달력) ──
+    // 예약일이 적힌 모든 상담을 날짜별로 펼칩니다. 미뤄서 날짜가 여러 개면 가장 늦은 것만 '지금 예약'이고 나머지는 흐리게 보입니다.
+    function calendarEntries() {
+      const out = [];
+      for (const r of state.list) {
+        const list = datesOf(r.result);
+        list.forEach((entry, at) => out.push({ day: entry.slice(0, 10), time: entry.length > 10 ? entry.slice(11) : "", r: r, assignee: (r.result || {}).assignee || "", current: at === list.length - 1 }));
+      }
+      return out;
+    }
+    function monthMove(ym, by) { const d = new Date(ym + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + by); return d.toISOString().slice(0, 7); }
+    // 한 달의 칸들: 앞쪽 빈칸 + 날짜들. make(day)가 날짜 칸을 만듭니다.
+    function monthCells(ym, make) {
+      const first = new Date(ym + "-01T00:00:00Z");
+      const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+      const cells = ["일", "월", "화", "수", "목", "금", "토"].map((d) => h("div", { class: "dow", text: d }));
+      for (let i = 0; i < first.getUTCDay(); i++) cells.push(h("div", { class: "day out" }));
+      for (let d = 1; d <= days; d++) cells.push(make(ym + "-" + String(d).padStart(2, "0"), d));
+      return cells;
+    }
+    const DOW = ["일", "월", "화", "수", "목", "금", "토"];
+    function dayTitle(day) { return Number(day.slice(5, 7)) + "월 " + Number(day.slice(8, 10)) + "일 (" + DOW[new Date(day + "T00:00:00Z").getUTCDay()] + ")"; }
+
+    function renderCalendar() {
+      if (!state.calYm) state.calYm = state.today.slice(0, 7);
+      if (!state.calDay) state.calDay = state.today;
+      const whoOf = (e) => e.assignee || "(없음)";
+      const all = calendarEntries();
+      // 배정자 단추: 전체 + 등록된 배정자 + 목록에 없는 이름 + 배정자 없음
+      const names = state.assignees.slice();
+      for (const e of all) if (e.assignee && !names.includes(e.assignee)) names.push(e.assignee);
+      const inMonth = (e) => e.day.slice(0, 7) === state.calYm && e.current;
+      const whoChips = [{ key: "all", label: "전체", n: all.filter(inMonth).length }]
+        .concat(names.map((n) => ({ key: n, label: n, n: all.filter((e) => inMonth(e) && e.assignee === n).length, cls: assigneeClass(n) })));
+      if (all.some((e) => !e.assignee)) whoChips.push({ key: "(없음)", label: "배정자 없음", n: all.filter((e) => inMonth(e) && !e.assignee).length });
+      el("cal-who").replaceChildren(...whoChips.map((c) =>
+        h("button", { class: "chip" + (state.calWho === c.key ? " on" : ""), type: "button", onclick: () => { state.calWho = c.key; renderCalendar(); } },
+          c.key === "all" ? null : h("span", { class: "dot " + (c.cls || "") }), c.label, h("b", { text: String(c.n) }))));
+      const shown = all.filter((e) => state.calWho === "all" || whoOf(e) === state.calWho)
+        .sort((a, b) => (a.time || "99").localeCompare(b.time || "99") || a.r.id - b.r.id);
+      el("cal-month").textContent = state.calYm.slice(0, 4) + "년 " + Number(state.calYm.slice(5)) + "월";
+      el("cal-grid").replaceChildren(...monthCells(state.calYm, (day, d) => {
+        const list = shown.filter((e) => e.day === day);
+        const evs = list.slice(0, 3).map((e) => h("span", { class: "ev " + assigneeClass(e.assignee) + (e.current ? "" : " old"), text: (e.time ? e.time + " " : "") + e.r.name }));
+        return h("button", { class: "day" + (day === state.today ? " today" : "") + (day === state.calDay ? " sel" : ""), type: "button", onclick: () => { state.calDay = day; renderCalendar(); } },
+          h("span", { class: "n", text: String(d) }), evs, list.length > 3 ? h("span", { class: "more", text: "+" + (list.length - 3) }) : null);
+      }));
+      // 고른 날의 상담
+      const dayList = shown.filter((e) => e.day === state.calDay);
+      el("cal-day").replaceChildren(
+        h("h3", { text: dayTitle(state.calDay) + " · 상담 " + dayList.filter((e) => e.current).length + "건" }),
+        ...(dayList.length ? dayList.map((e) => {
+          const r = e.r;
+          const now = datesOf(r.result).slice(-1)[0] || "";
+          return h("div", { class: "cal-item" + (e.current ? "" : " old"), role: "button", tabindex: "0", onclick: () => openEdit(r, false, true) },
+            h("span", { class: "t", text: e.time || "시간 미정" }),
+            h("span", {}, h("span", { class: "dot " + assigneeClass(e.assignee) }), (e.assignee || "배정자 없음") + " · " + r.name + (e.current ? "" : " (" + dateLabel(now) + "로 미룸)")),
+            r.outcome && OUTCOME[r.outcome] ? h("span", { class: "badge oc-" + r.outcome, text: OUTCOME[r.outcome] }) : h("span", {}));
+        }) : [h("p", { class: "hint", text: "이 날은 잡힌 상담이 없어요." })]));
+    }
+
+    // ── 상담 예약일 고르기 (여러 날 체크, 시간은 선택) ──
+    const picker = { ym: "", map: new Map(), exceptId: 0, done: null };
+    function openDates(current, exceptId, done) {
+      picker.map = new Map(current.map((entry) => [entry.slice(0, 10), entry.length > 10 ? entry.slice(11) : ""]));
+      picker.exceptId = exceptId || 0;
+      picker.done = done;
+      const last = current.length ? current[current.length - 1].slice(0, 7) : "";
+      picker.ym = last || state.today.slice(0, 7);
+      renderDates();
+      el("dlg-dates").showModal();
+    }
+    function renderDates() {
+      el("dates-month").textContent = picker.ym.slice(0, 4) + "년 " + Number(picker.ym.slice(5)) + "월";
+      // 그날 이미 잡힌 다른 사람의 상담 수 (지금 예약인 것만)
+      const others = calendarEntries().filter((e) => e.current && e.r.id !== picker.exceptId);
+      el("dates-grid").replaceChildren(...monthCells(picker.ym, (day, d) => {
+        const n = others.filter((e) => e.day === day).length;
+        return h("button", { class: "day" + (picker.map.has(day) ? " on" : "") + (day === state.today ? " today" : ""), type: "button", "aria-pressed": picker.map.has(day) ? "true" : "false",
+          onclick: () => { if (picker.map.has(day)) picker.map.delete(day); else picker.map.set(day, ""); renderDates(); } },
+          h("span", { class: "n", text: String(d) }), n ? h("span", { class: "cnt", text: String(n) }) : null);
+      }));
+      const days = [...picker.map.keys()].sort();
+      el("dates-list").replaceChildren(...(days.length ? days.map((day, at) => {
+        const time = h("input", { type: "time", value: picker.map.get(day) || "", "aria-label": dayTitle(day) + " 시간" });
+        time.addEventListener("change", () => picker.map.set(day, time.value));
+        return h("div", { class: "picked" },
+          h("span", { text: dayTitle(day) + (days.length > 1 ? (at === days.length - 1 ? " · 지금 예약" : " · 미루기 전") : "") }),
+          time,
+          h("button", { class: "btn small", type: "button", "aria-label": dayTitle(day) + " 빼기", onclick: () => { picker.map.delete(day); renderDates(); } }, "빼기"));
+      }) : [h("p", { class: "hint", text: "아직 고른 날짜가 없어요." })]));
+    }
+    function paintEditDates() {
+      const btn = el("r-date");
+      btn.textContent = state.editDates.length ? datesText(state.editDates) : "날짜 고르기";
+      btn.className = "datebtn" + (state.editDates.length ? "" : " empty");
+    }
+
     function render() {
       const roleText = state.me.role === "owner" ? "대표" : state.me.role === "viewer" ? state.me.name + " · 보기 전용" : state.me.name;
       el("who").textContent = roleText;
@@ -744,10 +1102,28 @@
       el("btn-members").hidden = state.me.role !== "owner";
       // 할 일 플래너로 돌아가는 버튼은 대표에게만 보입니다 (플래너는 대표의 개인 도구라서).
       el("link-planner").hidden = state.me.role !== "owner";
-      renderTiles();
-      renderWho();
-      renderChips();
-      renderGroups();
+      // 처음 열 때: 대표는 예약자 관리, 중개사님(함께 보는 사람)은 중개사무소 전달완료부터 봅니다. 그 뒤로는 마지막에 보던 탭을 기억합니다.
+      if (!state.tab) {
+        let saved = "";
+        try { saved = localStorage.getItem("roomz-tab") || ""; } catch (e) { /* 저장소를 못 쓰는 환경 */ }
+        state.tab = saved === "mine" || saved === "office" || saved === "cal" ? saved : (state.me.role === "owner" ? "mine" : "office");
+      }
+      // 예전 단추 상태가 남아 있으면 바로잡습니다.
+      if (state.filter === "handed_off" || state.filter === "noresult") state.filter = "active";
+      state.who = "all";
+      renderTabs();
+      const office = state.tab === "office";
+      const cal = state.tab === "cal";
+      el("tiles").hidden = office || cal;
+      el("groups").hidden = office || cal;
+      el("office").hidden = !office;
+      el("office-note").hidden = !office;
+      el("calendar").hidden = !cal;
+      el("controls").hidden = cal;
+      el("chips").hidden = cal;
+      if (cal) renderCalendar();
+      else if (office) { renderOfficeChips(); renderOffice(); }
+      else { renderTiles(); renderChips(); renderGroups(); }
       const time = new Date(state.loadedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
       el("foot").textContent = "마지막으로 불러온 시각 " + time + " · 화면을 다시 열면 자동으로 새로 불러와요";
     }
@@ -825,8 +1201,9 @@
       const res = (r && r.result) || {};
       el("r-outcome").replaceChildren(h("option", { value: "", text: "아직 없음" }), ...Object.keys(OUTCOME).map((o) => h("option", { value: o, text: OUTCOME[o] })));
       el("r-outcome").value = r ? r.outcome || "" : "";
-      el("r-assignee").value = res.assignee || "";
-      el("r-date").value = res.visit_date || "";
+      fillAssignees(el("r-assignee"), res.assignee || "");
+      state.editDates = datesOf(res);
+      paintEditDates();
       el("r-talked").value = res.talked || "";
       el("r-met").value = res.met || "";
       el("r-reason").value = res.reason || "";
@@ -937,8 +1314,9 @@
       // 상담 결과: 값이 있는 칸만 모아 묶음째 보냅니다.
       const outcome = el("r-outcome").value;
       const result = {};
-      const resultInputs = { assignee: "r-assignee", visit_date: "r-date", talked: "r-talked", met: "r-met", reason: "r-reason", point: "r-point" };
-      for (const key of RESULT_KEYS) { const v = el(resultInputs[key]).value.trim().replace(/\s+/g, " "); if (v) result[key] = v; }
+      const resultInputs = { assignee: "r-assignee", talked: "r-talked", met: "r-met", reason: "r-reason", point: "r-point" };
+      for (const key of Object.keys(resultInputs)) { const v = el(resultInputs[key]).value.trim().split(" ").filter(Boolean).join(" "); if (v) result[key] = v; }
+      Object.assign(result, withDates({}, state.editDates));
 
       let action, payload;
       if (!r) {
@@ -964,7 +1342,8 @@
         if (weekValue !== before) payload.week = parseWeek(weekValue);
         if (status !== r.status) payload.status = status;
         if (outcome !== (r.outcome || "")) payload.outcome = outcome;
-        const sameResult = RESULT_KEYS.every((key) => (result[key] || "") === ((r.result || {})[key] || ""));
+        const beforeResult = withDates(r.result || {}, datesOf(r.result));
+        const sameResult = RESULT_KEYS.every((key) => (result[key] || "") === (beforeResult[key] || ""));
         if (!sameResult) payload.result = result;
         if (Object.keys(payload).length === 1) { el("dlg-edit").close(); return; }
       }
@@ -1509,6 +1888,27 @@
       await sb.auth.signOut({ scope: "local" });
       show("login");
     });
+    el("cal-prev").addEventListener("click", () => { state.calYm = monthMove(state.calYm, -1); renderCalendar(); });
+    el("cal-next").addEventListener("click", () => { state.calYm = monthMove(state.calYm, 1); renderCalendar(); });
+    el("dates-prev").addEventListener("click", () => { picker.ym = monthMove(picker.ym, -1); renderDates(); });
+    el("dates-next").addEventListener("click", () => { picker.ym = monthMove(picker.ym, 1); renderDates(); });
+    el("dates-clear").addEventListener("click", () => { picker.map.clear(); renderDates(); });
+    el("dates-cancel").addEventListener("click", () => el("dlg-dates").close());
+    el("dates-ok").addEventListener("click", () => {
+      const list = [...picker.map.keys()].sort().map((day) => (picker.map.get(day) ? day + " " + picker.map.get(day) : day));
+      el("dlg-dates").close();
+      if (picker.done) picker.done(list);
+    });
+    el("r-date").addEventListener("click", () => { if (canEdit()) openDates(state.editDates, state.editing ? state.editing.id : 0, (list) => { state.editDates = list; paintEditDates(); }); });
+    el("btn-as-save").addEventListener("click", async () => {
+      try {
+        const data = await api("assignees_set", { names: el("as-names").value.split(",") });
+        state.assignees = data.assignees || [];
+        el("as-names").value = state.assignees.join(", ");
+        toast("배정자 목록을 저장했어요");
+        render();
+      } catch (err) { el("member-err").textContent = err.message; }
+    });
     el("btn-results").addEventListener("click", openResults);
     el("res-month").addEventListener("change", renderResults);
     el("btn-res-close").addEventListener("click", () => el("dlg-results").close());
@@ -1524,7 +1924,7 @@
     el("form-edit").addEventListener("submit", saveEdit);
     el("btn-cancel").addEventListener("click", () => el("dlg-edit").close());
     el("btn-delete").addEventListener("click", deleteEditing);
-    el("btn-members").addEventListener("click", () => { renderMembers(); el("member-err").textContent = ""; el("dlg-members").showModal(); });
+    el("btn-members").addEventListener("click", () => { renderMembers(); el("as-names").value = state.assignees.join(", "); el("member-err").textContent = ""; el("dlg-members").showModal(); });
     el("btn-members-close").addEventListener("click", () => el("dlg-members").close());
     el("form-member").addEventListener("submit", addMember);
     el("btn-copy-link").addEventListener("click", async () => {
