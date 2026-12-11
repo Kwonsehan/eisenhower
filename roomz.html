@@ -140,6 +140,8 @@
     .ocard .head .sp { flex: 1; }
     .ocard .sub { color: var(--muted); font-size: 13px; }
     .ocard .sub a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .ocard .sub a.btn { color: var(--text); margin-left: 8px; padding: 4px 10px; font-size: 13px; }
+    .ocard .head .sent { font-size: 12px; padding: 2px 9px; }
     .ocard .fields { display: grid; grid-template-columns: 110px 150px auto auto minmax(120px, 170px) minmax(0, 1fr); gap: 8px 10px; align-items: end; }
     .ocard label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
     .ocard input, .ocard select, .ocard textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 14px; color: var(--text); min-width: 0; width: 100%; }
@@ -153,7 +155,7 @@
     .ocard .wide2:has(> label[hidden] + label[hidden]) { display: none; }
     .ocard .saved { font-size: 12px; color: var(--muted); min-width: 52px; text-align: right; }
     .datebtn { text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
-    .datebtn.empty { color: var(--muted); }
+    .datebtn.unset { color: var(--muted); }
     .cal-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 4px 0 8px; }
     .cal-nav b { min-width: 110px; text-align: center; font-size: 16px; }
     .cal-nav button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 4px 12px; font-size: 18px; line-height: 1; }
@@ -441,6 +443,10 @@
       <h3>배정자 목록</h3>
       <p class="hint">중개사무소에서 상담을 맡는 분들의 이름을 쉼표로 나눠 적어 주세요. '중개사무소 전달완료' 탭에서 배정자를 고르는 보기로 나와요.</p>
       <div class="as-edit"><input id="as-names" maxlength="300" placeholder="예: 김○○, 이○○" autocomplete="off"><button id="btn-as-save" class="btn" type="button">저장</button></div>
+      <h3>중개사님 문자 양식</h3>
+      <p class="hint">'중개사무소 전달완료' 탭에서 즉시·한 달 이내 신청자의 💬 문자를 누르면, 이 내용이 채워진 채로 문자 앱이 열려요. {이름}이라고 적은 곳은 받는 분 이름으로 바뀌어요. 비워 두면 빈 문자로 열려요.</p>
+      <label>문자 내용<textarea id="bs-text" maxlength="1000" rows="6" placeholder="예: 안녕하세요 {이름}님! …"></textarea></label>
+      <div class="bar"><span class="spacer"></span><button id="btn-bs-save" class="btn" type="button">문자 양식 저장</button></div>
       <form id="form-member" style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px">
         <label>Google 이메일<input id="m-email" type="email" maxlength="200" placeholder="example@gmail.com" required autocomplete="off"></label>
         <div class="two">
@@ -657,7 +663,7 @@
         state.me = data.me;
         state.today = data.today;
         state.lead = data.confirm_lead_days || 14;
-        state.sms = data.sms || { ask: "", confirm: "" };
+        state.sms = Object.assign({ ask: "", confirm: "", broker: "" }, data.sms || {});
         state.list = data.reservations || [];
         state.members = data.members || [];
         state.assignees = data.assignees || [];
@@ -757,6 +763,7 @@
       if (r.status === "new") {
         next = "asked";
         if (!isBroker(r) && state.sms.ask) body = state.sms.ask.split("{이름}").join(r.name);
+        else if (isBroker(r) && state.sms.broker) body = state.sms.broker.split("{이름}").join(r.name);
       } else if (r.week_month && (isDue(r) || r.status === "confirm_sent") && state.sms.confirm) {
         body = state.sms.confirm.split("{월}").join(String(r.week_month)).split("{주}").join(String(r.week_no));
         if (r.status === "reserved") next = "confirm_sent";
@@ -764,6 +771,13 @@
       // 안드로이드는 sms:번호?body=내용, 아이폰은 sms:번호&body=내용 형식을 씁니다.
       const mark = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
       return { href: "sms:" + r.phone + (body ? mark + "body=" + encodeURIComponent(body) : ""), next: next };
+    }
+
+    // 전달완료 탭의 문자 버튼 주소. 즉시·한 달 이내 신청자면 중개사님 양식을 채워서, 그 밖에는 빈 문자로 엽니다.
+    function officeSmsHref(r) {
+      const body = isBroker(r) && state.sms.broker ? state.sms.broker.split("{이름}").join(r.name) : "";
+      const mark = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+      return "sms:" + r.phone + (body ? mark + "body=" + encodeURIComponent(body) : "");
     }
 
     function shortDate(iso) {
@@ -903,6 +917,12 @@
       const draft = Object.assign({}, r.result || {});
       const saved = h("span", { class: "saved" });
       const badge = h("span", { class: "badge" });
+      // 문자를 보냈는지: 소통에 ㅇ가 있거나 '문자 안 보냄(신규)' 단계를 벗어났으면 보낸 것으로 봅니다.
+      const sentPill = h("span", { class: "sent" });
+      // 문자 버튼: 누르면 문자 앱이 열리고, 화면으로 돌아오면 보냈는지 물어 체크합니다.
+      const smsBtn = r.phone
+        ? h("a", { class: "btn small", href: officeSmsHref(r), title: "문자 앱 열기", onclick: () => { if (editable) state.pendingSms = { id: r.id, next: "talked", at: Date.now() }; } }, "💬 문자")
+        : null;
       const reason = h("textarea", { maxlength: "500", placeholder: "미계약·취소·연기·노쇼 사유", disabled: !editable, text: draft.reason || "" });
       const point = h("textarea", { maxlength: "500", placeholder: "계약으로 이어진 이유", disabled: !editable, text: draft.point || "" });
       const reasonBox = h("label", { class: "f-reason" }, "결과 사유", reason);
@@ -923,6 +943,11 @@
         pointBox.hidden = !(o === "contract" || draft.point);
         reasonBox.hidden = !((o && o !== "contract") || draft.reason);
         talked.paint(); met.paint();
+        const sent = draft.talked === "y" || r.status !== "new";
+        sentPill.className = "sent " + (sent ? "yes" : "no");
+        sentPill.textContent = sent ? "문자 보냄" + (shortDate(r.contacted_at) ? " · " + shortDate(r.contacted_at) : "") : "문자 안 보냄";
+        // 결과까지 적힌 사람은 결과만 보여 줍니다.
+        sentPill.hidden = Boolean(o);
       }
       async function save(extra) {
         if (!editable) return;
@@ -947,7 +972,7 @@
       fillAssignees(assignee, draft.assignee || "");
       // 예약일: 누르면 달력이 열리고 여러 날을 체크할 수 있습니다.
       const date = h("button", { class: "datebtn", type: "button", disabled: !editable });
-      const paintDate = () => { const list = datesOf(draft); date.textContent = list.length ? datesText(list) : "날짜 고르기"; date.className = "datebtn" + (list.length ? "" : " empty"); date.title = list.length > 1 ? "미룬 날짜 포함: " + datesText(list) : ""; };
+      const paintDate = () => { const list = datesOf(draft); date.textContent = list.length ? datesText(list) : "날짜 고르기"; date.className = "datebtn" + (list.length ? "" : " unset"); date.title = list.length > 1 ? "미룬 날짜 포함: " + datesText(list) : ""; };
       paintDate();
       assignee.addEventListener("change", () => { draft.assignee = assignee.value; save(); });
       date.addEventListener("click", () => openDates(datesOf(draft), r.id, (list) => {
@@ -968,9 +993,10 @@
         h("div", { class: "head" },
           h("button", { class: "nm", type: "button", title: "신청서 전체 내용 보기", onclick: () => openEdit(r) }, r.name, h("small", { text: "#" + r.id })),
           h("span", { class: "mv mv-" + (r.move_in || "none"), text: how || "시기 미정" }),
-          h("span", { class: "sp" }), saved, badge),
+          h("span", { class: "sp" }), saved, sentPill, badge),
         h("div", { class: "sub" },
           r.phone ? h("a", { href: "tel:" + r.phone, text: formatPhone(r.phone) }) : "번호 없음",
+          smsBtn,
           applied ? " · " + applied + " 신청" : "", wish ? " · " + wish : ""),
         h("div", { class: "fields" },
           h("label", {}, "배정자", assignee),
@@ -1091,7 +1117,7 @@
     function paintEditDates() {
       const btn = el("r-date");
       btn.textContent = state.editDates.length ? datesText(state.editDates) : "날짜 고르기";
-      btn.className = "datebtn" + (state.editDates.length ? "" : " empty");
+      btn.className = "datebtn" + (state.editDates.length ? "" : " unset");
     }
 
     function render() {
@@ -1900,6 +1926,15 @@
       if (picker.done) picker.done(list);
     });
     el("r-date").addEventListener("click", () => { if (canEdit()) openDates(state.editDates, state.editing ? state.editing.id : 0, (list) => { state.editDates = list; paintEditDates(); }); });
+    el("btn-bs-save").addEventListener("click", async () => {
+      try {
+        const data = await api("broker_sms_set", { text: el("bs-text").value });
+        state.sms.broker = data.broker_sms || "";
+        el("bs-text").value = state.sms.broker;
+        toast("문자 양식을 저장했어요");
+        render();
+      } catch (err) { el("member-err").textContent = err.message; }
+    });
     el("btn-as-save").addEventListener("click", async () => {
       try {
         const data = await api("assignees_set", { names: el("as-names").value.split(",") });
@@ -1924,7 +1959,7 @@
     el("form-edit").addEventListener("submit", saveEdit);
     el("btn-cancel").addEventListener("click", () => el("dlg-edit").close());
     el("btn-delete").addEventListener("click", deleteEditing);
-    el("btn-members").addEventListener("click", () => { renderMembers(); el("as-names").value = state.assignees.join(", "); el("member-err").textContent = ""; el("dlg-members").showModal(); });
+    el("btn-members").addEventListener("click", () => { renderMembers(); el("bs-text").value = state.sms.broker || ""; el("as-names").value = state.assignees.join(", "); el("member-err").textContent = ""; el("dlg-members").showModal(); });
     el("btn-members-close").addEventListener("click", () => el("dlg-members").close());
     el("form-member").addEventListener("submit", addMember);
     el("btn-copy-link").addEventListener("click", async () => {
@@ -1958,6 +1993,23 @@
       state.pendingSms = null;
       if (Date.now() - p.at > 10 * 60 * 1000) return;
       const r = state.list.find((x) => x.id === p.id);
+      if (r && p.next === "talked") {
+        // 이미 체크돼 있으면 다시 묻지 않습니다.
+        if ((r.result || {}).talked === "y" && r.status !== "new") return;
+        if (!confirm(r.name + "님께 문자를 보냈나요?\n[확인]을 누르면 '문자 보냄'으로 체크해요.")) return;
+        state.busy = true;
+        try {
+          const result = withDates(Object.assign({}, r.result || {}, { talked: "y" }), datesOf(r.result));
+          const data = await api("update", Object.assign({ id: r.id, result: result }, r.status === "new" ? { status: "asked" } : {}));
+          replaceRow(data.reservation);
+          toast(r.name + "님 · 문자 보냄");
+        } catch (err) {
+          toast(err.message);
+        } finally {
+          state.busy = false;
+        }
+        return;
+      }
       if (!r || (p.next === "asked" && r.status !== "new") || (p.next === "confirm_sent" && r.status !== "reserved")) return;
       const label = p.next === "asked" ? "문자 보냄" : "확인 연락중";
       if (!confirm(r.name + "님께 문자를 보냈나요?\n[확인]을 누르면 '" + label + "'(으)로 바꿔요.")) return;
