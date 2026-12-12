@@ -145,6 +145,8 @@
     .sent.part { color: #92400e; border-color: #fcd34d; background: #fffbeb; }
     .sms-preview { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; max-height: 38vh; overflow: auto; margin: 0; }
     #dlg-sms .bar a.btn { text-decoration: none; }
+    .group-head .btn.handoff { margin-left: auto; }
+    #dlg-handoff .sms-preview { margin-top: 10px; }
     .ocard .fields { display: grid; grid-template-columns: 110px 150px auto auto minmax(120px, 170px) minmax(0, 1fr); gap: 8px 10px; align-items: end; }
     .ocard label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
     .ocard input, .ocard select, .ocard textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 14px; color: var(--text); min-width: 0; width: 100%; }
@@ -437,6 +439,21 @@
     </div>
   </dialog>
 
+  <!-- 확정 명단을 중개사님께 보내기 (대표만) -->
+  <dialog id="dlg-handoff">
+    <div class="dlg">
+      <h2 id="handoff-title"></h2>
+      <p id="handoff-text" class="hint"></p>
+      <pre id="handoff-preview" class="sms-preview"></pre>
+      <div class="bar">
+        <button id="handoff-no" class="btn" type="button">취소</button>
+        <span class="spacer"></span>
+        <button id="handoff-copy" class="btn" type="button">명단 복사</button>
+        <button id="handoff-yes" class="btn primary" type="button">📨 보내기</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- 월별 상담 결과 -->
   <dialog id="dlg-results" class="wide">
     <div class="dlg">
@@ -576,7 +593,7 @@
       new: { to: "asked", label: "문의 문자 보냄" },
       reserved: { to: "confirm_sent", label: "확인 연락 보냄" },
       confirm_sent: { to: "confirmed", label: "회신 옴 · 확정" },
-      confirmed: { to: "handed_off", label: "중개사 전달 완료" },
+      confirmed: { to: "handed_off", label: "직접 전달함" }, // 텔레그램으로 보내지 않고, 따로 전달했을 때 표시만 바꿉니다
     };
 
     // 입주 시기. 즉시·한 달 이내는 중개사님이, 한 달 이후는 대표가 연락합니다.
@@ -587,7 +604,7 @@
       ["age", "나이"], ["gender", "성별"], ["source", "알게 된 경로"], ["lease_end", "계약 만기일"], ["landlord", "건물주 통보 여부"], ["applied_at", "신청 일시"],
     ];
 
-    const state = { tab: "", officeFilter: "todo", assignees: [], calYm: "", calDay: "", calWho: "all", editDates: [], me: null, today: "", lead: 14, list: [], members: [], filter: "active", who: "all", query: "", loadedAt: 0, editing: null, busy: false, sms: { ask: "", confirm: "" }, pendingSms: null };
+    const state = { tab: "", officeFilter: "todo", assignees: [], calYm: "", calDay: "", calWho: "all", editDates: [], me: null, today: "", lead: 14, list: [], members: [], filter: "active", who: "all", query: "", loadedAt: 0, editing: null, busy: false, sms: { ask: "", confirm: "" }, pendingSms: null, brokerLinked: false, handoff: null };
 
     function isBroker(r) { return r.move_in === "now" || r.move_in === "within"; }
 
@@ -699,6 +716,7 @@
         state.list = data.reservations || [];
         state.members = data.members || [];
         state.assignees = data.assignees || [];
+        state.brokerLinked = data.broker_linked === true;
         state.loadedAt = Date.now();
         render();
         show("app");
@@ -780,12 +798,63 @@
       else if (state.today <= end) tag = h("span", { class: "tag", text: "이번 주" });
       else tag = h("span", { class: "tag past", text: "지난 주" });
       const due = rows.filter(isDue).length;
+      // 대표에게만: 이 주에 확정된 사람이 있으면 명단을 중개사님 텔레그램으로 보내는 버튼
+      const ready = state.me && state.me.role === "owner" ? handoffPeople(r.week_start).length : 0;
       return h("div", { class: "group-head" },
         h("h2", { text: title }),
         h("span", { class: "range", text: r.week_month + "/" + range.from + "~" + r.week_month + "/" + range.to }),
         h("span", { class: "count", text: rows.length + "명" }),
         tag,
-        due ? h("span", { class: "tag warn", text: "확인 연락할 때 " + due + "명" }) : null);
+        due ? h("span", { class: "tag warn", text: "확인 연락할 때 " + due + "명" }) : null,
+        ready ? h("button", { class: "btn small primary handoff", type: "button", title: "확정된 사람의 이름과 번호를 중개사님 텔레그램으로 보내요", onclick: () => openHandoff(r.week_start) }, "📨 중개사님께 보내기 " + ready + "명") : null);
+    }
+
+    // ── 확정 명단을 중개사님께 보내기 ──
+    // 그 주에 '확정'인 사람들. 서버(봇)와 같은 순서(등록순), 같은 문구로 미리 보여 줍니다.
+    function handoffPeople(weekStart) {
+      return state.list.filter((x) => x.status === "confirmed" && x.week_start === weekStart).sort((a, b) => a.id - b.id);
+    }
+    function handoffMessage(people) {
+      const first = people[0];
+      return [first.week_month + "월 " + first.week_no + "주"].concat(people.map((p) => p.name + "\n" + (p.phone ? formatPhone(p.phone) : "(연락처 없음)"))).join("\n\n");
+    }
+    function openHandoff(weekStart) {
+      const people = handoffPeople(weekStart);
+      if (!people.length) { toast("보낼 사람이 없어요."); return; }
+      const first = people[0];
+      state.handoff = { week: { year: first.week_year, month: first.week_month, week: first.week_no }, ids: people.map((p) => p.id) };
+      el("handoff-title").textContent = weekLabel(first) + " 확정 " + people.length + "명을 중개사님께 보낼까요?";
+      el("handoff-text").textContent = state.brokerLinked
+        ? "아래 내용이 그대로 중개사님 텔레그램으로 가요. 보내면 이 사람들은 '전달 완료'가 되어 [중개사무소 전달완료] 탭으로 넘어가요."
+        : "중개사님 텔레그램이 아직 연결되지 않아 여기서 바로 보낼 수 없어요. 텔레그램 봇에서 /broker 로 연결하거나, 명단을 복사해 직접 보내 주세요.";
+      el("handoff-preview").textContent = handoffMessage(people);
+      el("handoff-yes").disabled = !state.brokerLinked;
+      el("dlg-handoff").showModal();
+    }
+    async function sendHandoff() {
+      if (state.busy || !state.handoff) return;
+      state.busy = true;
+      const button = el("handoff-yes");
+      button.disabled = true;
+      try {
+        const data = await api("handoff", state.handoff);
+        for (const row of data.reservations || []) {
+          const at = state.list.findIndex((x) => x.id === row.id);
+          if (at >= 0) state.list[at] = row; else state.list.push(row);
+        }
+        el("dlg-handoff").close();
+        render();
+        toast(data.not_sent
+          ? data.sent + "명을 보냈어요. " + data.not_sent + "명은 보내지 못해 '확정'으로 남았어요."
+          : data.week + " " + data.sent + "명을 중개사님께 보냈어요.");
+      } catch (err) {
+        el("dlg-handoff").close();
+        toast(err.message);
+        load(false);
+      } finally {
+        state.busy = false;
+        state.handoff = null;
+      }
     }
 
     // 문자 버튼의 주소. 단계에 맞는 문안이 있으면 내용까지 채워서 문자 앱을 엽니다.
@@ -1974,6 +2043,13 @@
     });
     el("r-date").addEventListener("click", () => { if (canEdit()) openDates(state.editDates, state.editing ? state.editing.id : 0, (list) => { state.editDates = list; paintEditDates(); }); });
     el("sms-no").addEventListener("click", () => el("dlg-sms").close());
+    el("handoff-no").addEventListener("click", () => el("dlg-handoff").close());
+    el("handoff-yes").addEventListener("click", sendHandoff);
+    el("handoff-copy").addEventListener("click", async () => {
+      const text = el("handoff-preview").textContent;
+      try { await navigator.clipboard.writeText(text); el("handoff-copy").textContent = "복사했어요"; setTimeout(() => { el("handoff-copy").textContent = "명단 복사"; }, 1500); }
+      catch (e) { prompt("아래 내용을 복사하세요", text); }
+    });
     // 양식을 적는 동안 몇 통으로 나뉘는지 보여 줍니다.
     const paintSmsCount = () => { const n = smsParts(el("bs-text").value).length; el("bs-count").textContent = n > 1 ? "지금 문자 " + n + "통으로 나뉘어 있어요." : n === 1 ? "지금 문자 1통이에요." : "비어 있어요 (빈 문자로 열림)."; };
     el("bs-text").addEventListener("input", paintSmsCount);
