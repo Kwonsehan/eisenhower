@@ -814,9 +814,16 @@
     function handoffPeople(weekStart) {
       return state.list.filter((x) => x.status === "confirmed" && x.week_start === weekStart).sort((a, b) => a.id - b.id);
     }
+    // 사람마다 이름, 번호, (적혀 있으면) 그 밖의 조건. 맨 아래에 대시보드 주소. 서버가 보내는 문구와 같아야 합니다.
+    const HANDOFF_DASHBOARD_URL = "https://kwonsehan.github.io/eisenhower/roomz.html";
     function handoffMessage(people) {
       const first = people[0];
-      return [first.week_month + "월 " + first.week_no + "주"].concat(people.map((p) => p.name + "\n" + (p.phone ? formatPhone(p.phone) : "(연락처 없음)"))).join("\n\n");
+      const blocks = people.map((p) => {
+        let cond = String(p.conditions || "").replace(/\s+/g, " ").trim();
+        if (cond.length > 200) cond = cond.slice(0, 200) + "…";
+        return [p.name, p.phone ? formatPhone(p.phone) : "(연락처 없음)", cond ? "그 밖의 조건: " + cond : ""].filter(Boolean).join("\n");
+      });
+      return [first.week_month + "월 " + first.week_no + "주"].concat(blocks, ["대시보드: " + HANDOFF_DASHBOARD_URL]).join("\n\n");
     }
     function openHandoff(weekStart) {
       const people = handoffPeople(weekStart);
