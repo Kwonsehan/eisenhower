@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; connect-src https://xtuanrjjdzstqzoitesb.supabase.co; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>결혼 준비</title>
+  <!--
+    결혼 준비 화면.
+    이 파일에는 개인 정보가 없습니다. Google 계정으로 로그인하면, 대표 계정에 한해
+    서버 함수(wedding-dashboard)가 내용을 내려 줍니다. 허용 여부는 서버가 요청마다 확인합니다.
+    같은 내용을 텔레그램의 결혼 준비 봇에서도 보고 고칩니다.
+  -->
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; --line: #e2e8f0;
+      --accent: #be185d; --accent-ink: #ffffff; --soft: #fdf2f8; --danger: #dc2626; --warn: #c2410c; --warn-soft: #fff7ed;
+      --ok: #047857; --ok-soft: #ecfdf5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1220; --card: #141d30; --text: #e8eef7; --muted: #94a3b8; --line: #26324c;
+        --accent: #f472b6; --accent-ink: #0b1220; --soft: #2a1a2a; --danger: #f87171; --warn: #fdba74; --warn-soft: #33210f;
+        --ok: #6ee7b7; --ok-soft: #10261f;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-size: 15px; line-height: 1.5; }
+    [hidden] { display: none !important; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px 64px; }
+
+    /* 가운데 안내 화면 (불러오는 중, 로그인, 권한 없음) */
+    .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 28px 24px; max-width: 420px; width: 100%; text-align: center; }
+    .panel h1 { font-size: 20px; margin: 0 0 8px; }
+    .panel p { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+    .panel .note { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 13px; text-align: left; margin: 0 0 16px; }
+    .err { color: var(--danger); font-size: 13px; min-height: 1em; }
+
+    .btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; color: inherit; display: inline-block; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn.big { width: 100%; padding: 14px; font-size: 16px; border-radius: 12px; }
+    .btn.danger { color: var(--danger); }
+    .btn.small { padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+    .btn:disabled { opacity: .55; cursor: default; }
+
+    header.top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 18px 0 14px; }
+    header.top h1 { font-size: 20px; margin: 0 auto 0 0; }
+
+    /* 한눈에 보는 숫자 */
+    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+    .tile .num { font-size: 24px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+    .tile .lab { font-size: 13px; font-weight: 600; }
+    .tile .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .tile.alert .num { color: var(--warn); }
+
+    /* 묶음 고르기 */
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: 13.5px; font-weight: 600; }
+    .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .chip .n { opacity: .7; font-weight: 500; margin-left: 4px; }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
+    .card > .head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+    .card h2 { font-size: 17px; margin: 0 auto 0 0; }
+    .card .meta { color: var(--muted); font-size: 13px; }
+    .sec { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 12px 0 2px; letter-spacing: .02em; }
+    .empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+
+    /* 항목 한 줄 */
+    .row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .sec + .row { border-top: 0; }
+    .row .icon { flex: none; width: 22px; text-align: center; }
+    .row .main { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 0; }
+    .row .title { font-weight: 600; overflow-wrap: anywhere; }
+    .row.off .title { color: var(--muted); font-weight: 500; }
+    .row.cancelled .title { text-decoration: line-through; }
+    .row .info { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+    .row .side { flex: none; display: flex; align-items: center; gap: 6px; }
+    .badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 700; background: var(--soft); color: var(--accent); white-space: nowrap; }
+    .badge.late { background: var(--warn-soft); color: var(--warn); }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.tag { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 600; }
+    .more { background: none; border: 0; color: var(--muted); font-size: 13px; padding: 8px 0 0; font-weight: 600; }
+    .notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; margin: 6px 0 0; }
+
+    /* 고치는 창 */
+    dialog { border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--text); padding: 20px; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+    dialog::backdrop { background: rgba(15, 23, 42, .55); }
+    dialog h2 { font-size: 18px; margin: 0 0 12px; }
+    .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+    .form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); min-width: 0; }
+    .form label.full { grid-column: 1 / -1; }
+    .form input, .form select, .form textarea { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 10px; font-size: 15px; color: var(--text); width: 100%; min-width: 0; }
+    .form textarea { min-height: 96px; resize: vertical; }
+    .form .hint { font-weight: 500; font-size: 12px; }
+    .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .actions .spacer { flex: 1; }
+
+    #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100vw - 32px); }
+    #toast.show { opacity: .96; }
+
+    @media (max-width: 640px) {
+      .tiles { grid-template-columns: repeat(2, 1fr); }
+      .form { grid-template-columns: 1fr; }
+      .wide { display: none; }
+      header.top { gap: 6px; }
+      header.top h1 { font-size: 18px; }
+      header.top .btn { padding: 7px 9px; font-size: 13px; }
+      /* 좁은 화면에서는 기한 표시와 버튼을 제목 아랫줄로 내려, 제목이 여러 줄로 쪼개지지 않게 합니다. */
+      .row { flex-wrap: wrap; }
+      .row .main { flex-basis: calc(100% - 32px); }
+      .row .side { margin-left: 32px; flex-wrap: wrap; }
+      .row .side:empty { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 불러오는 중 -->
+  <div id="view-loading" class="center"><div class="panel"><h1>💍 결혼 준비</h1><p>불러오는 중이에요…</p></div></div>
+
+  <!-- 로그인 -->
+  <div id="view-login" class="center" hidden>
+    <div class="panel">
+      <h1>💍 결혼 준비</h1>
+      <p>등록된 Google 계정으로만 볼 수 있어요.</p>
+      <p id="inapp-note" class="note" hidden>카카오톡·텔레그램 같은 앱 안에서 열면 Google 로그인이 막힐 수 있어요. 화면의 메뉴(⋮ 또는 공유 버튼)에서 <b>다른 브라우저로 열기</b>를 눌러 Chrome이나 Safari에서 열어 주세요.</p>
+      <button id="btn-login" class="btn primary big" type="button">Google로 로그인</button>
+      <p id="login-msg" class="err" style="margin-top:12px"></p>
+    </div>
+  </div>
+
+  <!-- 권한 없음 -->
+  <div id="view-denied" class="center" hidden>
+    <div class="panel">
+      <h1>볼 수 없는 계정이에요</h1>
+      <p>지금 로그인한 Google 계정으로는 이 화면을 볼 수 없어요.</p>
+      <button id="btn-switch" class="btn primary big" type="button">다른 계정으로 로그인</button>
+      <a class="btn big" href="./" style="margin-top:8px">플래너로 돌아가기</a>
+    </div>
+  </div>
+
+  <!-- 결혼 준비 화면 -->
+  <div id="view-app" class="wrap" hidden>
+    <header class="top">
+      <h1>💍 결혼 준비</h1>
+      <button id="btn-add" class="btn primary" type="button">+ 추가</button>
+      <button id="btn-refresh" class="btn" type="button" title="새로고침" aria-label="새로고침">↻</button>
+      <a class="btn" href="./" title="할 일 플래너로 가기" aria-label="할 일 플래너로 가기">🎯<span class="wide"> 플래너</span></a>
+      <button id="btn-logout" class="btn" type="button">로그아웃</button>
+    </header>
+    <section id="tiles" class="tiles" aria-label="한눈에 보기"></section>
+    <nav id="chips" class="chips" aria-label="묶음 고르기"></nav>
+    <main id="content"></main>
+  </div>
+
+  <!-- 항목 고치는 창 -->
+  <dialog id="dlg-item">
+    <h2 id="item-heading">항목</h2>
+    <div class="form">
+      <label class="full">제목<input id="f-title" maxlength="200" autocomplete="off"></label>
+      <label>묶음<input id="f-group" maxlength="40" list="group-list" autocomplete="off" placeholder="예: 제주 촬영"></label>
+      <datalist id="group-list"></datalist>
+      <label>종류<select id="f-kind"></select></label>
+      <label>상태<select id="f-status"></select></label>
+      <label>기한 <span class="hint">(이 날까지 예약·준비)</span><input id="f-due" type="date"></label>
+      <label>날짜 <span class="hint">(그 일이 있는 날)</span><input id="f-day" type="date"></label>
+      <label>시각<input id="f-time" type="time"></label>
+      <label>끝나는 날 <span class="hint">(숙소는 체크아웃)</span><input id="f-end" type="date"></label>
+      <label>장소<input id="f-place" maxlength="200" autocomplete="off"></label>
+      <label>금액<input id="f-cost" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>통화<input id="f-currency" maxlength="3" autocomplete="off" placeholder="KRW"></label>
+      <label class="full">주소 <span class="hint">(예약·확인하는 곳)</span><input id="f-url" type="url" maxlength="500" autocomplete="off" placeholder="https://"></label>
+      <label class="full">메모<textarea id="f-memo" maxlength="1000"></textarea></label>
+    </div>
+    <p id="item-err" class="err"></p>
+    <div class="actions">
+      <button id="btn-item-delete" class="btn danger" type="button">지우기</button>
+      <span class="spacer"></span>
+      <button id="btn-item-cancel" class="btn" type="button">닫기</button>
+      <button id="btn-item-save" class="btn primary" type="button">저장</button>
+    </div>
+  </dialog>
+
+  <!-- 신혼여행 정보와 전체 메모 고치는 창 -->
+  <dialog id="dlg-profile">
+    <h2>신혼여행 정보와 메모</h2>
+    <div class="form">
+      <label class="full">여행지<input id="p-destination" maxlength="200" autocomplete="off"></label>
+      <label>출발일<input id="p-start" type="date"></label>
+      <label>귀국일<input id="p-end" type="date"></label>
+      <label>여행지 시간대 <span class="hint">(봇이 채워 줘요)</span><input id="p-timezone" maxlength="60" autocomplete="off" placeholder="Asia/Bangkok"></label>
+      <label>여행지 통화<input id="p-currency" maxlength="3" autocomplete="off" placeholder="THB"></label>
+      <label class="full">결혼 준비 전체 메모 <span class="hint">(취향, 예산, 정해진 것. 봇도 여기를 읽고 씁니다)</span><textarea id="p-notes" maxlength="3000" style="min-height:160px"></textarea></label>
+    </div>
+    <p id="profile-err" class="err"></p>
+    <div class="actions">
+      <span class="spacer"></span>
+      <button id="btn-profile-cancel" class="btn" type="button">닫기</button>
+      <button id="btn-profile-save" class="btn primary" type="button">저장</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // 아래 두 값은 웹앱(app.js)에 이미 공개돼 있는 것과 같은 값입니다. 이것만으로는 내용을 읽을 수 없습니다.
+    const SUPABASE_URL = "https://xtuanrjjdzstqzoitesb.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0dWFucmpqZHpzdHF6b2l0ZXNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2MjEyMzgsImV4cCI6MjEwNTE5NzIzOH0.DVjT-eFQQOhMF2bFisdh-INm1EbWMH3-swQ1hKdsxvw";
+    const API_URL = SUPABASE_URL + "/functions/v1/wedding-dashboard";
+
+    // 종류와 상태는 결혼 준비 봇(wedding-bot)과 같은 값입니다.
+    const KIND = { photo: "촬영", food: "식당·식사", activity: "일정·모임", flight: "항공", stay: "숙소", transport: "이동", ticket: "티켓", prep: "준비할 일", other: "기타" };
+    const ICON = { photo: "📷", food: "🍽", activity: "📍", flight: "✈️", stay: "🏨", transport: "🚆", ticket: "🎟", prep: "🧳", other: "•" };
+    const STATUS = { idea: "후보", todo: "할 일", booked: "예약 완료", done: "끝남", cancelled: "취소" };
+    const HONEYMOON = "신혼여행";
+    const NO_GROUP = "기타";
+
+    const state = { today: "", profile: null, items: [], group: "", open: {}, editing: null, busy: false, loadedAt: 0 };
+
+    // ── 작은 도우미 ──
+    const el = (id) => document.getElementById(id);
+    // 화면 조각을 만듭니다. 글은 항상 textContent로 넣어, 저장된 글에 꺾쇠가 있어도 글자로만 보입니다.
+    function h(tag, props, kids) {
+      const node = document.createElement(tag);
+      for (const [key, value] of Object.entries(props || {})) {
+        if (value === null || value === undefined || value === false) continue;
+        if (key === "class") node.className = value;
+        else if (key === "text") node.textContent = value;
+        else if (key === "onclick") node.addEventListener("click", value);
+        else node.setAttribute(key, value === true ? "" : value);
+      }
+      for (const kid of [].concat(kids || [])) if (kid) node.append(kid);
+      return node;
+    }
+    function show(name) { for (const v of ["loading", "login", "denied", "app"]) el("view-" + v).hidden = v !== name; }
+    let toastTimer = 0;
+    function toast(text) {
+      const t = el("toast");
+      t.textContent = text;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+    const DAY_MS = 86400000;
+    function diffDays(from, to) { return Math.round((Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / DAY_MS); }
+    function dayLabel(day) {
+      const d = new Date(day + "T00:00:00Z");
+      const year = day.slice(0, 4) === state.today.slice(0, 4) ? "" : day.slice(2, 4) + "/";
+      return year + (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + " (" + "일월화수목금토"[d.getUTCDay()] + ")";
+    }
+    function ddayLabel(day) { const n = diffDays(state.today, day); return n === 0 ? "오늘" : n > 0 ? "D-" + n : n + "일 지남"; }
+    function money(amount, currency) { return Number(amount).toLocaleString("ko-KR") + (currency ? " " + currency : ""); }
+    function groupOf(item) { return item.group || NO_GROUP; }
+    function byWhen(a, b) {
+      return (a.day || "9999").localeCompare(b.day || "9999") || (a.time || "99:99").localeCompare(b.time || "99:99") || a.id - b.id;
+    }
+    function byDue(a, b) { return (a.due_date || "9999").localeCompare(b.due_date || "9999") || byWhen(a, b); }
+
+    // 묶음 이름들: 가장 이른 날짜 순, 날짜가 없는 묶음은 뒤, "기타"는 맨 뒤. (봇의 /plan 과 같은 순서)
+    function groupNames() {
+      const first = new Map();
+      for (const i of state.items) {
+        if (i.status === "cancelled") continue;
+        const name = groupOf(i);
+        const day = i.day || "9999";
+        if (!first.has(name) || day < first.get(name)) first.set(name, day);
+      }
+      if (state.profile && state.profile.start_date && !first.has(HONEYMOON)) first.set(HONEYMOON, state.profile.start_date);
+      return [...first.entries()]
+        .sort((a, b) => (a[0] === NO_GROUP) - (b[0] === NO_GROUP) || a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]))
+        .map((entry) => entry[0]);
+    }
+
+    // ── 서버와 주고받기 ──
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    class ApiFail extends Error {}
+
+    async function api(action, payload) {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) { show("login"); throw new ApiFail("로그인이 필요해요."); }
+      let res;
+      try {
+        res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + data.session.access_token },
+          body: JSON.stringify(Object.assign({ action: action }, payload || {})),
+          cache: "no-store",
+        });
+      } catch {
+        throw new ApiFail("인터넷 연결을 확인해 주세요.");
+      }
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 401) { show("login"); el("login-msg").textContent = "로그인이 만료됐어요. 다시 로그인해 주세요."; throw new ApiFail("로그인이 필요해요."); }
+      if (res.status === 403) { show("denied"); throw new ApiFail("볼 수 없는 계정이에요."); }
+      if (!res.ok) throw new ApiFail(body.message || "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      return body;
+    }
+
+    async function load(first) {
+      try {
+        const data = await api("list");
+        state.today = data.today;
+        state.profile = data.profile;
+        state.items = data.items || [];
+        state.loadedAt = Date.now();
+        show("app");
+        render();
+        return true;
+      } catch (err) {
+        if (!(err instanceof ApiFail)) console.error(err);
+        // 처음 여는 중에 실패했는데 로그인·권한 화면으로 넘어가지 않았다면 다시 시도할 수 있게 알립니다.
+        if (first && !el("view-loading").hidden) {
+          show("login");
+          el("login-msg").textContent = err.message || "불러오지 못했어요.";
+        } else if (!first) toast(err.message || "불러오지 못했어요.");
+        return false;
+      }
+    }
+
+    // ── 그리기 ──
+    function render() {
+      const names = groupNames();
+      if (state.group && !names.includes(state.group)) state.group = "";
+      renderTiles();
+      renderChips(names);
+      const content = el("content");
+      content.replaceChildren();
+      if (!state.group) {
+        const upcoming = upcomingCard();
+        if (upcoming) content.append(upcoming);
+      }
+      for (const name of state.group ? [state.group] : names) content.append(groupCard(name));
+      if (!names.length) content.append(h("div", { class: "card" }, h("p", { class: "empty", text: "아직 저장된 것이 없어요. [+ 추가]를 누르거나 텔레그램 봇에게 말해 보세요." })));
+      if (!state.group) content.append(notesCard());
+      el("group-list").replaceChildren(...names.filter((n) => n !== NO_GROUP).map((n) => h("option", { value: n })));
+    }
+
+    function renderTiles() {
+      const p = state.profile || {};
+      const live = state.items.filter((i) => i.status !== "cancelled");
+      const open = live.filter((i) => i.status === "todo");
+      const late = open.filter((i) => i.due_date && i.due_date < state.today).length;
+      const book = open.filter((i) => i.kind !== "prep").length;
+      const prep = open.filter((i) => i.kind === "prep").length;
+      const next = live
+        .filter((i) => i.day && i.day >= state.today && (i.status === "todo" || i.status === "booked") && i.kind !== "prep")
+        .sort(byWhen)[0];
+      const end = p.end_date || p.start_date;
+      const trip = !p.start_date
+        ? { num: "날짜 미정", sub: p.destination || "봇에게 여행지와 날짜를 말해 주세요" }
+        : state.today < p.start_date
+          ? { num: "D-" + diffDays(state.today, p.start_date), sub: [p.destination, dayLabel(p.start_date) + " 출발"].filter(Boolean).join(" · ") }
+          : state.today <= end
+            ? { num: (diffDays(p.start_date, state.today) + 1) + "일째", sub: p.destination || "여행 중" }
+            : { num: "다녀옴", sub: p.destination || "" };
+      const tile = (lab, num, sub, alert) =>
+        h("div", { class: "tile" + (alert ? " alert" : "") }, [h("div", { class: "lab", text: lab }), h("div", { class: "num", text: num }), h("div", { class: "sub", text: sub || " " })]);
+      el("tiles").replaceChildren(
+        tile("✈️ 신혼여행", trip.num, trip.sub),
+        tile("🧾 예약·결정할 것", String(book), late ? "기한 지난 것 " + late + "개" : "기한 지난 것 없음", late > 0),
+        tile("🧳 준비할 것", String(prep), ""),
+        tile("📅 다음 일정", next ? ddayLabel(next.day) : "없음", next ? dayLabel(next.day) + " " + next.title : "날짜가 정해진 일정이 없어요"),
+      );
+    }
+
+    function renderChips(names) {
+      const count = (name) => state.items.filter((i) => i.status === "todo" && (!name || groupOf(i) === name)).length;
+      const chip = (label, value) =>
+        h("button", { class: "chip", type: "button", "aria-pressed": String(state.group === value), onclick: () => { state.group = value; render(); } }, [
+          document.createTextNode(label),
+          h("span", { class: "n", text: String(count(value)) }),
+        ]);
+      el("chips").replaceChildren(chip("전체", ""), ...names.map((n) => chip(n, n)));
+    }
+
+    // 한 줄에 붙는 정보: 날짜·시각, 장소, 금액
+    function infoText(item) {
+      const parts = [];
+      if (item.day) {
+        let when = dayLabel(item.day);
+        if (item.end_day && item.end_day !== item.day) when += " ~ " + dayLabel(item.end_day);
+        if (item.time) when += " " + item.time;
+        parts.push(when);
+      }
+      if (item.place) parts.push(item.place);
+      if (item.cost !== null && item.cost !== undefined) parts.push(money(item.cost, item.currency));
+      return parts.join(" · ");
+    }
+
+    // 상태에 따라 한 번 눌러 다음 단계로 넘기는 버튼
+    function quickAction(item) {
+      if (item.status === "idea") return { label: "고르기", next: "todo", done: "할 일로 옮겼어요" };
+      if (item.status === "todo" && item.kind === "prep") return { label: "끝냄", next: "done", done: "끝냈어요" };
+      if (item.status === "todo") return { label: "예약함", next: "booked", done: "예약 완료로 바꿨어요" };
+      if (item.status === "booked") return { label: "끝남", next: "done", done: "끝난 것으로 옮겼어요" };
+      return null;
+    }
+
+    function itemRow(item, showGroup) {
+      const off = item.status === "done" || item.status === "cancelled";
+      const side = [];
+      if (item.status === "todo" && item.due_date) {
+        const late = item.due_date < state.today;
+        side.push(h("span", { class: "badge" + (late ? " late" : ""), text: (late ? "⚠ " : "") + dayLabel(item.due_date) + "까지" }));
+      }
+      if (item.url) side.push(h("a", { class: "btn small", href: item.url, target: "_blank", rel: "noopener noreferrer", title: "예약·확인하는 곳 열기", "aria-label": "주소 열기", text: "🔗" }));
+      const quick = quickAction(item);
+      if (quick) side.push(h("button", { class: "btn small", type: "button", text: quick.label, onclick: () => saveStatus(item, quick.next, quick.done) }));
+      const info = infoText(item);
+      return h("div", { class: "row" + (off ? " off" : "") + (item.status === "cancelled" ? " cancelled" : "") }, [
+        h("span", { class: "icon", text: ICON[item.kind] || "•", title: KIND[item.kind] || "" }),
+        h("button", { class: "main", type: "button", title: "눌러서 고치기", onclick: () => openItem(item) }, [
+          h("div", { class: "title" }, [
+            showGroup && item.group ? h("span", { class: "badge tag", text: item.group }) : null,
+            document.createTextNode((showGroup && item.group ? " " : "") + item.title),
+          ]),
+          info ? h("div", { class: "info", text: info }) : null,
+          item.memo ? h("div", { class: "info", text: item.memo.length > 90 ? item.memo.slice(0, 90) + "…" : item.memo }) : null,
+        ]),
+        h("div", { class: "side" }, side),
+      ]);
+    }
+
+    // 맨 위: 묶음을 가리지 않고 가까운 일정 다섯 개
+    function upcomingCard() {
+      const list = state.items
+        .filter((i) => i.day && i.day >= state.today && (i.status === "todo" || i.status === "booked") && i.kind !== "prep")
+        .sort(byWhen)
+        .slice(0, 5);
+      if (!list.length) return null;
+      return h("section", { class: "card" }, [h("div", { class: "head" }, h("h2", { text: "📅 다가오는 일정" })), ...list.map((i) => itemRow(i, true))]);
+    }
+
+    function groupCard(name) {
+      const mine = state.items.filter((i) => groupOf(i) === name);
+      const isTrip = name === HONEYMOON;
+      const p = state.profile || {};
+      const head = [h("h2", { text: name })];
+      // 이 묶음에 드는 돈: 후보와 취소를 뺀 금액을 통화별로 더합니다.
+      const sums = new Map();
+      for (const i of mine) {
+        if (i.cost === null || i.cost === undefined || i.status === "idea" || i.status === "cancelled") continue;
+        sums.set(i.currency || "", (sums.get(i.currency || "") || 0) + Number(i.cost));
+      }
+      if (sums.size) head.push(h("span", { class: "meta", text: "합계 " + [...sums.entries()].map(([cur, total]) => money(total, cur)).join(" + ") }));
+      if (isTrip) head.push(h("button", { class: "btn small", type: "button", text: "여행 정보", onclick: openProfile }));
+      head.push(h("button", { class: "btn small", type: "button", text: "+ 추가", title: name + "에 추가", onclick: () => openItem(null, name === NO_GROUP ? "" : name) }));
+
+      const kids = [h("div", { class: "head" }, head)];
+      if (isTrip) {
+        const when = p.start_date ? dayLabel(p.start_date) + (p.end_date ? " ~ " + dayLabel(p.end_date) : "") : "날짜 미정";
+        kids.push(h("div", { class: "meta", text: (p.destination || "여행지 미정") + " · " + when }));
+      }
+      const section = (title, list, sorter) => {
+        if (!list.length) return;
+        kids.push(h("div", { class: "sec", text: title + " " + list.length }));
+        for (const i of [...list].sort(sorter)) kids.push(itemRow(i, false));
+      };
+      section("할 일", mine.filter((i) => i.status === "todo"), byDue);
+      section("예약 완료", mine.filter((i) => i.status === "booked"), byWhen);
+      section("후보", mine.filter((i) => i.status === "idea"), byWhen);
+      const closed = mine.filter((i) => i.status === "done" || i.status === "cancelled");
+      if (closed.length) {
+        const opened = Boolean(state.open[name]);
+        if (opened) section("끝난 것·취소", closed, byWhen);
+        kids.push(h("button", { class: "more", type: "button", text: opened ? "▴ 끝난 것 접기" : "▾ 끝난 것·취소 " + closed.length + "개 보기", onclick: () => { state.open[name] = !opened; render(); } }));
+      }
+      if (!mine.length) kids.push(h("p", { class: "empty", text: "아직 항목이 없어요." }));
+      return h("section", { class: "card" }, kids);
+    }
+
+    function notesCard() {
+      const notes = (state.profile && state.profile.notes) || "";
+      return h("section", { class: "card" }, [
+        h("div", { class: "head" }, [h("h2", { text: "📝 전체 메모" }), h("button", { class: "btn small", type: "button", text: "고치기", onclick: openProfile })]),
+        notes ? h("p", { class: "notes", text: notes }) : h("p", { class: "empty", text: "취향, 예산, 정해진 것을 적어 두면 봇이 참고해요." }),
+      ]);
+    }
+
+    // ── 항목 고치기 ──
+    function fillSelect(id, labels) { el(id).replaceChildren(...Object.entries(labels).map(([value, text]) => h("option", { value: value, text: text }))); }
+
+    function openItem(item, group) {
+      state.editing = item;
+      el("item-heading").textContent = item ? "항목 고치기" : "항목 추가";
+      el("item-err").textContent = "";
+      el("btn-item-delete").hidden = !item;
+      const v = item || { group: group === undefined ? state.group === NO_GROUP ? "" : state.group : group, kind: "prep", status: "todo" };
+      el("f-title").value = v.title || "";
+      el("f-group").value = v.group || "";
+      el("f-kind").value = v.kind;
+      el("f-status").value = v.status;
+      el("f-due").value = v.due_date || "";
+      el("f-day").value = v.day || "";
+      el("f-time").value = v.time || "";
+      el("f-end").value = v.end_day || "";
+      el("f-place").value = v.place || "";
+      el("f-cost").value = v.cost === null || v.cost === undefined ? "" : v.cost;
+      el("f-currency").value = v.currency || "";
+      el("f-url").value = v.url || "";
+      el("f-memo").value = v.memo || "";
+      el("dlg-item").showModal();
+      if (!item) el("f-title").focus();
+    }
+
+    function readItemForm() {
+      const cost = el("f-cost").value.trim();
+      return {
+        title: el("f-title").value,
+        group: el("f-group").value,
+        kind: el("f-kind").value,
+        status: el("f-status").value,
+        due_date: el("f-due").value || null,
+        day: el("f-day").value || null,
+        time: el("f-time").value.slice(0, 5),
+        end_day: el("f-end").value || null,
+        place: el("f-place").value,
+        cost: cost === "" ? null : Number(cost),
+        // 금액만 적고 통화를 비우면 원화로 봅니다.
+        currency: el("f-currency").value.trim() || (cost === "" ? "" : "KRW"),
+        url: el("f-url").value,
+        memo: el("f-memo").value,
+      };
+    }
+
+    function replaceItem(item) {
+      const at = state.items.findIndex((i) => i.id === item.id);
+      if (at >= 0) state.items[at] = item; else state.items.push(item);
+    }
+
+    async function withBusy(work) {
+      if (state.busy) return;
+      state.busy = true;
+      try { await work(); } finally { state.busy = false; }
+    }
+
+    async function saveItem() {
+      await withBusy(async () => {
+        el("item-err").textContent = "";
+        const item = readItemForm();
+        if (!item.title.trim()) { el("item-err").textContent = "제목을 적어 주세요."; return; }
+        if (item.cost !== null && !(item.cost >= 0)) { el("item-err").textContent = "금액은 0 이상의 숫자로 적어 주세요."; return; }
+        try {
+          const data = state.editing
+            ? await api("item_update", { id: state.editing.id, item: item })
+            : await api("item_add", { item: item });
+          replaceItem(data.item);
+          el("dlg-item").close();
+          toast(state.editing ? "고쳤어요" : "추가했어요");
+          render();
+        } catch (err) { el("item-err").textContent = err.message; }
+      });
+    }
+
+    async function deleteItem() {
+      const item = state.editing;
+      if (!item || !confirm("\"" + item.title + "\"을(를) 지울까요? 되돌릴 수 없어요.\n계획이 바뀐 것이라면 지우지 말고 상태를 '취소'로 바꾸는 것도 방법이에요.")) return;
+      await withBusy(async () => {
+        try {
+          await api("item_delete", { id: item.id });
+          state.items = state.items.filter((i) => i.id !== item.id);
+          el("dlg-item").close();
+          toast("지웠어요");
+          render();
+        } catch (err) { el("item-err").textContent = err.message; }
+      });
+    }
+
+    async function saveStatus(item, status, message) {
+      await withBusy(async () => {
+        try {
+          const data = await api("item_update", { id: item.id, item: { status: status } });
+          replaceItem(data.item);
+          toast(message);
+          render();
+        } catch (err) { toast(err.message); }
+      });
+    }
+
+    // ── 신혼여행 정보와 메모 고치기 ──
+    function openProfile() {
+      const p = state.profile || {};
+      el("profile-err").textContent = "";
+      el("p-destination").value = p.destination || "";
+      el("p-start").value = p.start_date || "";
+      el("p-end").value = p.end_date || "";
+      el("p-timezone").value = p.timezone || "";
+      el("p-currency").value = p.currency || "";
+      el("p-notes").value = p.notes || "";
+      el("dlg-profile").showModal();
+    }
+
+    async function saveProfile() {
+      await withBusy(async () => {
+        el("profile-err").textContent = "";
+        try {
+          const data = await api("profile_set", {
+            profile: {
+              destination: el("p-destination").value,
+              start_date: el("p-start").value || null,
+              end_date: el("p-end").value || null,
+              timezone: el("p-timezone").value,
+              currency: el("p-currency").value,
+              notes: el("p-notes").value,
+            },
+          });
+          state.profile = data.profile;
+          el("dlg-profile").close();
+          toast("저장했어요");
+          render();
+        } catch (err) { el("profile-err").textContent = err.message; }
+      });
+    }
+
+    // 봇에서 고친 내용이 보이도록, 화면으로 돌아왔거나 한동안 그대로 두었으면 다시 불러옵니다. (고치는 창이 열려 있으면 건드리지 않음)
+    function refreshIfIdle() {
+      if (document.hidden || el("view-app").hidden || state.busy) return;
+      if (el("dlg-item").open || el("dlg-profile").open) return;
+      if (Date.now() - state.loadedAt < 60000) return;
+      load(false);
+    }
+
+    // ── 시작 ──
+    function pageUrl() { return location.origin + location.pathname; }
+
+    async function start() {
+      show("loading");
+      fillSelect("f-kind", KIND);
+      fillSelect("f-status", STATUS);
+      if (/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(navigator.userAgent)) el("inapp-note").hidden = false;
+      const { data } = await sb.auth.getSession();
+      if (!data.session) { show("login"); return; }
+      await load(true);
+    }
+
+    el("btn-login").addEventListener("click", async () => {
+      el("login-msg").textContent = "";
+      const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: pageUrl() } });
+      if (error) el("login-msg").textContent = "로그인 화면으로 넘어가지 못했어요. 잠시 뒤 다시 눌러 주세요.";
+    });
+    el("btn-switch").addEventListener("click", async () => { await sb.auth.signOut({ scope: "local" }); show("login"); });
+    el("btn-logout").addEventListener("click", async () => {
+      if (!confirm("로그아웃할까요?")) return;
+      await sb.auth.signOut({ scope: "local" });
+      show("login");
+    });
+    el("btn-add").addEventListener("click", () => openItem(null));
+    el("btn-refresh").addEventListener("click", async () => { if (await load(false)) toast("새로 불러왔어요"); });
+    el("btn-item-save").addEventListener("click", saveItem);
+    el("btn-item-delete").addEventListener("click", deleteItem);
+    el("btn-item-cancel").addEventListener("click", () => el("dlg-item").close());
+    el("btn-profile-save").addEventListener("click", saveProfile);
+    el("btn-profile-cancel").addEventListener("click", () => el("dlg-profile").close());
+    document.addEventListener("visibilitychange", refreshIfIdle);
+    setInterval(refreshIfIdle, 60000);
+
+    start();
+  </script>
+</body>
+</html>

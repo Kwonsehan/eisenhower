@@ -432,18 +432,26 @@ function showApp() {
     nameEl.classList.remove('hidden');
   }
   updateRoomzLink();
+  updateWeddingLink();
 }
 
-// 도와줘룸즈 예약자 대시보드(roomz.html)로 가는 버튼.
-// 대시보드의 대표 계정으로 로그인했을 때만 보입니다. 누가 대표인지는 서버가 판단하고,
-// 여기서는 "이 계정이 대표인가"만 물어봅니다. (다른 계정으로 플래너를 쓰는 사람에게는 보이지 않음)
-async function updateRoomzLink() {
-  const link = document.getElementById('link-roomz');
+// 대표 계정으로 로그인했을 때만 보이는 버튼들: 도와줘룸즈 예약자 대시보드(roomz.html), 결혼 준비 화면(wedding.html).
+// 누가 대표인지는 서버가 판단하고, 여기서는 "이 계정이 대표인가"만 물어봅니다.
+// (다른 계정으로 플래너를 쓰는 사람에게는 보이지 않음)
+function updateRoomzLink() {
+  return updateOwnerLink('link-roomz', 'roomz-dashboard', 'roomz-owner');
+}
+
+function updateWeddingLink() {
+  return updateOwnerLink('link-wedding', 'wedding-dashboard', 'wedding-owner');
+}
+
+async function updateOwnerLink(linkId, functionName, key) {
+  const link = document.getElementById(linkId);
   if (!link) return;
   const user = currentUser;
   if (!user) { link.classList.add('hidden'); return; }
   // 지난번에 확인한 결과가 있으면 먼저 그대로 보여 주고, 뒤에서 다시 확인합니다.
-  const key = 'roomz-owner';
   let remembered = '';
   try { remembered = localStorage.getItem(key) || ''; } catch (e) { /* 저장소를 못 써도 계속 진행 */ }
   link.classList.toggle('hidden', remembered !== user.id);
@@ -451,7 +459,7 @@ async function updateRoomzLink() {
     const { data } = await supabaseClient.auth.getSession();
     const token = data && data.session ? data.session.access_token : '';
     if (!token) return;
-    const res = await fetch(SUPABASE_URL + '/functions/v1/roomz-dashboard', {
+    const res = await fetch(SUPABASE_URL + '/functions/v1/' + functionName, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ action: 'me' }),
