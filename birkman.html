@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://xtuanrjjdzstqzoitesb.supabase.co; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>우리 팀 버크만 검사 무료 신청 | 청춘스럽</title>
+  <meta property="og:title" content="우리 팀 버크만 검사, 50명까지 무료">
+  <meta property="og:description" content="대전에 있는 5~10명 팀 선착순. 검사도 1월 팀 교육도 무료예요. 12월 19일(토) 낮 12시 마감">
+  <meta property="og:type" content="website">
+  <!-- 이 파일에는 신청자 정보가 없습니다. 신청은 서버 함수(birkman-apply)로 바로 들어가고, 남은 자리도 서버가 셉니다. -->
+  <style>
+    :root { --navy: #1f2d87; --navy-deep: #16205f; --orange: #db5a2c; --yellow: #f2c744; --paper: #fffdf7; --ink: #1c2240; --muted: #5d6480; --line: #dfe2ee; --tint: #eef0fb; --bad: #b3261e; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Pretendard", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: 16px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    .wrap { max-width: 620px; margin: 0 auto; padding: 0 20px; }
+    header { background: var(--navy); color: #fff; padding: 20px 0 34px; }
+    .logo { display: inline-block; background: #fff; border-radius: 14px; padding: 7px 11px 5px; }
+    .logo img { display: block; height: 54px; width: auto; }
+    h1 { font-size: clamp(31px, 8.6vw, 44px); line-height: 1.22; letter-spacing: -.03em; margin: 24px 0 12px; font-weight: 800; }
+    h1 em { font-style: normal; color: var(--yellow); }
+    header p { margin: 0; font-size: 17px; color: #dfe3ff; }
+    /* 자리판: 검사 50부를 한 칸씩 보여 줍니다 */
+    .seats { background: #fff; color: var(--ink); border-radius: 18px; padding: 18px; margin-top: 24px; }
+    .seats .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .seats .left { font-size: 21px; font-weight: 800; }
+    .seats .left b { color: var(--orange); font-size: 30px; }
+    .seats .due { font-size: 14px; color: var(--muted); font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 14px 0 0; }
+    .grid i { aspect-ratio: 1; border-radius: 50%; border: 2px solid #c6cbe4; transition: background .4s, border-color .4s; }
+    .grid i.on { background: var(--navy); border-color: var(--navy); }
+    .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px; font-size: 17px; font-weight: 800; background: var(--orange); color: #fff; cursor: pointer; text-align: center; text-decoration: none; }
+    .btn:disabled { opacity: .55; cursor: default; }
+    .btn.line { background: transparent; color: var(--navy); border: 2px solid var(--navy); padding: 10px 14px; font-size: 15px; }
+    :focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+    .seats .btn { margin-top: 16px; }
+    section { padding: 34px 0 0; }
+    h2 { font-size: 23px; line-height: 1.35; letter-spacing: -.02em; margin: 0 0 12px; }
+    section p { margin: 0 0 10px; }
+    .quad { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 14px; }
+    .quad div { background: #fff; padding: 14px; font-size: 14.5px; color: var(--muted); line-height: 1.5; }
+    .quad b { display: block; color: var(--navy); font-size: 16px; }
+    ol.steps { list-style: none; margin: 0; padding: 0; }
+    ol.steps li { display: grid; grid-template-columns: 112px 1fr; gap: 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+    ol.steps li:last-child { border-bottom: 1px solid var(--line); }
+    ol.steps time { font-weight: 800; color: var(--orange); }
+    ul.plain { margin: 0; padding-left: 20px; }
+    ul.plain li { margin-bottom: 4px; }
+    .form { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px 18px; margin: 34px 0; scroll-margin-top: 12px; }
+    .notice { background: #fff5d6; border-radius: 12px; padding: 12px 14px; font-size: 15px; margin: 0 0 18px; }
+    label.f, .f > .lab { display: block; font-weight: 700; font-size: 15px; margin: 18px 0 0; }
+    .f small, .hint { display: block; font-weight: 400; color: var(--muted); font-size: 14px; margin-top: 2px; }
+    input[type=text], input[type=tel], input[type=email], select, textarea { width: 100%; border: 1.5px solid #c8cde0; border-radius: 11px; padding: 12px; margin-top: 6px; background: #fff; font-size: 16px; font-weight: 400; min-width: 0; }
+    textarea { min-height: 84px; resize: vertical; }
+    .err-field { border-color: var(--bad) !important; background: #fff6f5 !important; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .person { display: grid; grid-template-columns: 26px minmax(0, 4fr) minmax(0, 6fr); gap: 6px 8px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .person span { font-weight: 800; color: var(--navy); text-align: center; }
+    .person input[type=email] { grid-column: 2 / -1; }
+    .person input { margin: 0; }
+    .excel { background: var(--tint); border-radius: 12px; padding: 14px; margin-top: 10px; }
+    .excel p { margin: 0 0 10px; font-size: 14.5px; }
+    .excel .two { gap: 8px; }
+    .excel .btn.line { background: #fff; }
+    .excel input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .excel .result { margin: 10px 0 0; font-weight: 700; color: var(--navy); }
+    .checks { display: grid; gap: 8px; margin-top: 8px; }
+    .checks label { display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid var(--line); border-radius: 11px; padding: 11px 12px; font-size: 15px; cursor: pointer; }
+    .checks label.err-field { border-color: var(--bad) !important; }
+    .checks input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--navy); }
+    details { font-size: 14px; color: var(--muted); margin-top: 8px; }
+    summary { cursor: pointer; font-weight: 700; }
+    .alert { color: var(--bad); font-weight: 700; margin: 18px 0 10px; }
+    .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    .done { background: var(--tint); border-radius: 18px; padding: 26px 20px; margin: 34px 0; }
+    .done .no { font-size: 28px; font-weight: 800; color: var(--navy); margin: 4px 0 14px; }
+    footer { border-top: 1px solid var(--line); padding: 22px 0 40px; font-size: 14px; color: var(--muted); margin-top: 34px; }
+    @media (max-width: 420px) { .two { grid-template-columns: 1fr; } ol.steps li { grid-template-columns: 96px 1fr; } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .grid i { transition: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <span class="logo"><img src="birkman-logo.png" alt="대전서구 청년공간 청춘스럽" width="59" height="54"></span>
+      <h1>우리 팀 버크만 검사,<br><em>50명까지 무료</em></h1>
+      <p>대전에 있는 5~10명 팀이라면 검사와 1월 팀 교육까지 비용 없이 함께해요.</p>
+      <div class="seats" aria-live="polite">
+        <div class="top">
+          <span class="left" id="left">남은 자리를 확인하고 있어요</span>
+          <span class="due" id="due">12월 19일(토) 낮 12시 마감</span>
+        </div>
+        <div class="grid" id="grid" aria-hidden="true"></div>
+        <a class="btn" id="go" href="#form">우리 팀 신청하기</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="info">
+      <section>
+        <h2>같은 일을 해도 왜 서로 다를까요?</h2>
+        <p>버크만 검사는 사람마다 다른 흥미와 일하는 방식, 편안해지는 조건, 스트레스를 받을 때의 모습을 보여 줘요. 혼자 보면 나를, 같이 보면 우리 팀을 이해하게 돼요.</p>
+        <div class="quad">
+          <div><b>흥미</b>어떤 일에 끌리는지</div>
+          <div><b>평소 모습</b>일할 때 겉으로 보이는 방식</div>
+          <div><b>욕구</b>동료에게 바라는 것</div>
+          <div><b>스트레스</b>욕구가 안 채워질 때의 행동</div>
+        </div>
+      </section>
+
+      <section>
+        <h2>이런 팀을 기다려요</h2>
+        <ul class="plain">
+          <li><b>대전에 있는</b> 기관과 회사의 팀</li>
+          <li>청년공간, 가족센터, 일자리센터 같은 기관의 팀</li>
+          <li>공공기관과 기업에서 팀빌딩이 필요한 팀</li>
+          <li>검사와 교육에 함께할 수 있는 5~10명</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>이렇게 진행돼요</h2>
+        <ol class="steps">
+          <li><time>신청</time><span>남은 자리 안에서 신청하면 바로 확정돼요. 50명이 차면 자동으로 닫혀요.</span></li>
+          <li><time>12/20(일)까지</time><span>각자 이메일로 받은 검사를 온라인으로 마쳐요.</span></li>
+          <li><time>1월</time><span>디브리퍼가 찾아가 결과를 함께 읽는 팀 교육을 해요. 2시간 정도예요.</span></li>
+        </ol>
+      </section>
+    </div>
+
+    <form class="form" id="form" novalidate hidden>
+      <h2 id="form-title">우리 팀 신청하기</h2>
+      <p class="notice" id="form-notice"></p>
+
+      <label class="f">기관·회사 이름<input type="text" id="org" maxlength="80" autocomplete="organization"></label>
+      <div class="two">
+        <label class="f">팀 이름 <span style="font-weight:400">(선택)</span><input type="text" id="team" maxlength="80"></label>
+        <label class="f">대전 어느 구에 있나요?<select id="region"></select></label>
+      </div>
+      <div class="two">
+        <label class="f">담당자 이름<input type="text" id="lead_name" maxlength="40" autocomplete="name"></label>
+        <label class="f">담당자 휴대폰<input type="tel" id="lead_phone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-1234-5678"></label>
+      </div>
+      <label class="f">담당자 이메일<input type="email" id="lead_email" maxlength="200" inputmode="email" autocomplete="email"></label>
+      <label class="f">참여 인원<select id="headcount"></select></label>
+
+      <div class="f" id="people-box">
+        <span class="lab">참여자 명단</span>
+        <span class="hint">참여하는 모든 분의 이름, 휴대폰, 이메일이 필요해요. 하나라도 비면 신청할 수 없어요. 담당자도 참여한다면 명단에 넣어 주세요.</span>
+        <div class="excel">
+          <p><b>엑셀로 한 번에 넣기</b><br>양식을 채워 올리면 아래 칸이 저절로 채워져요. 컴퓨터에서 하면 편해요.</p>
+          <div class="two">
+            <a class="btn line" href="birkman-template.xlsx" download="버크만_참여자_명단.xlsx">양식 내려받기</a>
+            <label class="btn line" for="excel" id="excel-label">채운 파일 올리기</label>
+          </div>
+          <input type="file" id="excel" accept=".xlsx,.csv">
+          <p class="result" id="excel-result" role="status" hidden></p>
+        </div>
+        <p class="hint" id="people-hint" style="margin:14px 0 0">직접 적으려면 위에서 참여 인원을 골라 주세요. 인원만큼 칸이 나와요.</p>
+        <button class="btn line" type="button" id="fill-me" style="margin-top:10px">1번에 담당자 정보 넣기</button>
+        <div id="people"></div>
+      </div>
+
+      <div class="f">
+        <span class="lab">1월 교육 희망 시기<small>가능한 때를 모두 골라 주세요. 날짜는 신청 뒤에 연락드려 정해요.</small></span>
+        <div class="checks" id="weeks"></div>
+      </div>
+      <label class="f">남기실 말 <span style="font-weight:400">(선택)</span><textarea id="note" maxlength="500" placeholder="팀에서 기대하는 점이나 궁금한 점"></textarea></label>
+
+      <div class="f">
+        <span class="lab">신청 전 확인</span>
+        <div class="checks">
+          <label id="agree-respond"><input type="checkbox">참여자 모두 12월 20일(일)까지 검사를 마칠게요. 기한이 지난 검사는 다시 받을 수 없어요.</label>
+          <label id="agree-training"><input type="checkbox">1월 팀 교육에 함께 참석할게요.</label>
+          <label id="agree-members"><input type="checkbox">참여자에게 이름, 휴대폰, 이메일을 신청서에 적는 것을 알리고 동의를 받았어요.</label>
+          <label id="agree-privacy"><input type="checkbox">개인정보 수집과 이용에 동의해요.</label>
+        </div>
+        <details>
+          <summary>개인정보 수집·이용 안내</summary>
+          <p>받는 곳: 대전청년사회적협동조합(청년공간 청춘스럽)<br>
+          받는 정보: 기관·팀 이름, 지역, 담당자와 참여자의 이름·휴대폰·이메일<br>
+          쓰는 곳: 신청 확인, 검사 발송과 결과 해석, 교육 일정 안내<br>
+          제공: 검사 발송을 위해 참여자 이름, 휴대폰, 이메일을 버크만 검사 시스템(버크만코리아)에 입력해요.<br>
+          보관: 2027년 2월 28일까지 보관하고 지워요.<br>
+          동의하지 않을 수 있지만, 그러면 검사를 보낼 수 없어 신청이 어려워요.</p>
+        </details>
+      </div>
+
+      <div class="trap" aria-hidden="true"><label>웹사이트<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
+      <p class="alert" id="alert" role="alert" hidden></p>
+      <button class="btn" id="submit" type="submit" style="margin-top:18px">신청하기</button>
+    </form>
+
+    <div class="done" id="done" tabindex="-1" hidden>
+      <h2 id="done-title"></h2>
+      <p style="margin:0">접수번호</p>
+      <p class="no" id="done-no"></p>
+      <p id="done-text"></p>
+      <p class="hint">이 화면을 캡처해 두면 문의할 때 편해요.</p>
+    </div>
+  </main>
+
+  <footer><div class="wrap">대전청년사회적협동조합 · 대전서구 청년공간 청춘스럽<br>문의: 청춘스럽 인스타그램 DM<br>버크만코리아의 무료 지원으로 진행하며, 참여 비용은 없어요.</div></footer>
+
+  <script src="birkman-people.js"></script>
+  <script>
+    const API = "https://xtuanrjjdzstqzoitesb.supabase.co/functions/v1/birkman-apply";
+    const el = (id) => document.getElementById(id);
+    let state = null, sending = false, finished = false, shownMode = "";
+
+    function h(tag, props, ...kids) {
+      const e = Object.assign(document.createElement(tag), props || {});
+      e.append(...kids);
+      return e;
+    }
+    async function call(body) {
+      let res;
+      try { res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" }); }
+      catch { throw { message: "인터넷 연결을 확인하고 다시 눌러 주세요. 적은 내용은 그대로 있어요." }; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign({ message: "신청을 처리하지 못했어요. 잠시 뒤 다시 눌러 주세요." }, data);
+      return data;
+    }
+
+    function deadlineText(iso) {
+      const d = new Date(iso), p = {};
+      for (const x of new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", weekday: "short", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(d)) p[x.type] = x.value;
+      const hour = Number(p.hour) % 24, min = Number(p.minute);
+      return p.month + "월 " + p.day + "일(" + p.weekday + ") " + (hour === 12 ? "낮 12시" : hour + "시") + (min ? " " + min + "분" : "") + " 마감";
+    }
+    function mode() { return state.state === "open" ? "open" : state.state === "full" && state.wait_open ? "wait" : "closed"; }
+
+    function paint() {
+      const m = mode();
+      const grid = el("grid");
+      if (grid.children.length !== state.capacity) grid.replaceChildren(...Array.from({ length: state.capacity }, () => h("i")));
+      [...grid.children].forEach((dot, i) => { dot.className = i < state.taken ? "on" : ""; });
+      if (m === "open") el("left").replaceChildren("남은 자리 ", h("b", { textContent: state.remaining }), "명");
+      else el("left").textContent = state.state !== "full" ? "모집이 끝났어요" : state.remaining ? "팀 신청이 마감됐어요" : "정원이 찼어요";
+      el("due").textContent = deadlineText(state.deadline);
+      el("go").hidden = finished || m === "closed";
+      el("go").textContent = m === "wait" ? "대기 신청하기" : "우리 팀 신청하기";
+      if (finished) return;
+      el("form").hidden = m === "closed";
+      if (m === "closed") return;
+
+      // 인원 고르기: 남은 자리까지만. 이미 고른 인원이 남은 자리보다 많아지면 다시 고르게 합니다.
+      const max = m === "open" ? Math.min(state.team_max, state.remaining) : state.team_max;
+      const select = el("headcount"), before = select.value;
+      if (select.dataset.max !== String(max)) {
+        select.dataset.max = max;
+        select.replaceChildren(h("option", { value: "", textContent: "골라 주세요" }));
+        for (let n = state.team_min; n <= max; n++) select.append(h("option", { value: n, textContent: n + "명" }));
+        select.value = before && Number(before) <= max ? before : "";
+        if (before && !select.value) showError("남은 자리가 " + state.remaining + "명으로 줄었어요. 인원을 다시 골라 주세요.", "headcount", false);
+      }
+      if (shownMode !== m) {
+        const changed = shownMode === "open" && m === "wait";
+        shownMode = m;
+        el("form-title").textContent = m === "wait" ? "대기 신청하기" : "우리 팀 신청하기";
+        el("form-notice").textContent = m === "wait"
+          ? (changed ? "방금 정원이 찼어요. 이대로 보내면 대기 신청으로 접수하고, 자리가 나면 순서대로 연락드릴게요." : "정원이 찼어요. 대기 신청을 남기면 자리가 날 때 순서대로 연락드릴게요.")
+          : "보내는 순서대로 바로 확정돼요. 참여자 모두의 이름, 휴대폰, 이메일을 미리 준비하면 빨라요.";
+        el("submit").textContent = m === "wait" ? "대기 신청하기" : "신청하기";
+      }
+      paintPeople();
+    }
+
+    function paintPeople() {
+      const n = Number(el("headcount").value) || 0, box = el("people");
+      el("people-box").hidden = shownMode !== "open";
+      el("people-hint").hidden = el("fill-me").hidden = false;
+      (n ? el("people-hint") : el("fill-me")).hidden = true;
+      // 인원을 줄였다 늘려도 적은 내용이 남도록, 줄은 지우지 않고 숨깁니다.
+      while (box.children.length < n) {
+        const i = box.children.length;
+        box.append(h("div", { className: "person" }, h("span", { textContent: i + 1 }),
+          h("input", { type: "text", id: "p-name-" + i, maxLength: 40, placeholder: "이름", ariaLabel: i + 1 + "번 참여자 이름", autocomplete: "off" }),
+          h("input", { type: "tel", id: "p-phone-" + i, maxLength: 20, placeholder: "010-1234-5678", inputMode: "tel", ariaLabel: i + 1 + "번 참여자 휴대폰", autocomplete: "off" }),
+          h("input", { type: "email", id: "p-email-" + i, maxLength: 200, placeholder: "이메일", inputMode: "email", ariaLabel: i + 1 + "번 참여자 이메일", autocomplete: "off" })));
+      }
+      [...box.children].forEach((row, i) => { row.hidden = i >= n; });
+    }
+
+    // 참여자 칸 가운데 비었거나 모양이 틀린 칸들
+    function wrongCells(n) {
+      const P = window.BirkmanPeople, out = [];
+      for (let i = 0; i < n; i++) {
+        const v = (k) => el("p-" + k + "-" + i).value.trim();
+        for (const k of ["name", "phone", "email"]) if (!v(k)) out.push({ id: "p-" + k + "-" + i, why: "empty" });
+        if (v("phone") && !P.isPhone(v("phone"))) out.push({ id: "p-phone-" + i, why: "phone", at: i });
+        if (v("email") && !P.isEmail(v("email"))) out.push({ id: "p-email-" + i, why: "email", at: i });
+      }
+      return out;
+    }
+    function showWrong(wrong, focus = true) {
+      const empty = wrong.filter((w) => w.why === "empty").length, first = wrong[0];
+      showError(empty ? "참여자 명단에 빈칸이 " + empty + "개 있어요. 이름, 휴대폰, 이메일을 모두 채워 주세요."
+        : first.at + 1 + "번 참여자의 " + (first.why === "phone" ? "휴대폰 번호를 확인해 주세요. 예: 010-1234-5678" : "이메일을 확인해 주세요."), first.id, focus);
+      for (const w of wrong) el(w.id).classList.add("err-field");
+    }
+
+    function clearError() {
+      el("alert").hidden = true;
+      document.querySelectorAll(".err-field").forEach((x) => x.classList.remove("err-field"));
+    }
+    function showError(message, field, focus = true) {
+      clearError();
+      el("alert").textContent = message;
+      el("alert").hidden = false;
+      const target = field && el(field);
+      if (!target) return;
+      target.classList.add("err-field");
+      if (!focus) return;
+      target.scrollIntoView({ block: "center" });
+      (target.matches("input,select,textarea") ? target : target.querySelector("input"))?.focus({ preventScroll: true });
+    }
+
+    async function refresh() {
+      if (sending || document.hidden) return;
+      try { state = (await call({ action: "status" })).state; paint(); }
+      catch { if (!state) el("left").textContent = "남은 자리를 불러오지 못했어요. 새로고침해 주세요."; }
+    }
+
+    el("headcount").addEventListener("change", paintPeople);
+    el("excel").addEventListener("change", async () => {
+      const file = el("excel").files[0], result = el("excel-result");
+      el("excel").value = "";
+      if (!file) return;
+      clearError();
+      result.hidden = false;
+      result.textContent = "파일을 읽는 중이에요";
+      try {
+        const people = await window.BirkmanPeople.read(file), n = people.length;
+        const max = Math.min(state.team_max, state.remaining);
+        if (n < state.team_min) throw new Error("파일에 " + n + "명이 있어요. 한 팀은 " + state.team_min + "명부터 신청할 수 있어요.");
+        if (n > max) throw new Error("파일에 " + n + "명이 있어요. 지금은 한 팀에 " + max + "명까지 신청할 수 있어요.");
+        el("headcount").value = String(n);
+        paintPeople();
+        people.forEach((p, i) => { for (const k of ["name", "phone", "email"]) el("p-" + k + "-" + i).value = p[k]; });
+        const wrong = wrongCells(n);
+        result.textContent = n + "명을 넣었어요. " + (wrong.length ? "표시된 칸을 채워 주세요." : "아래 칸에서 맞는지 확인해 주세요.");
+        if (wrong.length) showWrong(wrong, false);
+      } catch (err) {
+        result.textContent = err.message || "파일을 읽지 못했어요. 양식을 다시 내려받아 채워 주세요.";
+      }
+    });
+    el("fill-me").addEventListener("click", () => {
+      const empty = ["lead_name", "lead_phone", "lead_email"].find((id) => !el(id).value.trim());
+      if (empty) return showError("담당자 이름, 휴대폰, 이메일을 먼저 적어 주세요.", empty);
+      for (const key of ["name", "phone", "email"]) el("p-" + key + "-0").value = el("lead_" + key).value.trim();
+      clearError();
+    });
+
+    el("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (sending) return;
+      clearError();
+      const v = (id) => el(id).value.trim();
+      const need = [["org", "기관·회사 이름을 적어 주세요."], ["region", "대전 어느 구에 있는지 골라 주세요."], ["lead_name", "담당자 이름을 적어 주세요."], ["lead_phone", "담당자 휴대폰 번호를 적어 주세요."], ["lead_email", "담당자 이메일을 적어 주세요."], ["headcount", "참여 인원을 골라 주세요."]];
+      for (const [id, message] of need) if (!v(id)) return showError(message, id);
+      const waiting = shownMode === "wait", n = Number(v("headcount")), people = [];
+      if (!waiting) {
+        const wrong = wrongCells(n);
+        if (wrong.length) return showWrong(wrong);
+        for (let i = 0; i < n; i++) people.push({ name: v("p-name-" + i), phone: v("p-phone-" + i), email: v("p-email-" + i) });
+      }
+      const weeks = [...el("weeks").querySelectorAll("input:checked")].map((x) => x.value);
+      if (!weeks.length) return showError("교육을 받을 수 있는 때를 하나 이상 골라 주세요.", "weeks");
+      const agree = {};
+      for (const key of ["respond", "training", "members", "privacy"]) {
+        agree[key] = el("agree-" + key).querySelector("input").checked;
+        if (!agree[key]) return showError("신청 전 확인 항목을 모두 체크해 주세요.", "agree-" + key);
+      }
+      sending = true;
+      el("submit").disabled = true;
+      el("submit").textContent = "보내는 중이에요";
+      try {
+        const out = await call({ action: "apply", org: v("org"), team: v("team"), region: v("region"), lead_name: v("lead_name"), lead_phone: v("lead_phone"), lead_email: v("lead_email"), headcount: n, participants: waiting ? undefined : people, weeks, note: v("note"), agree, waitlist: waiting, website: el("website").value });
+        finished = true;
+        state = out.state;
+        const ok = out.result === "confirmed";
+        el("done-title").textContent = ok ? "신청이 확정됐어요" : "대기 신청을 받았어요";
+        el("done-no").textContent = out.receipt;
+        el("done-text").textContent = ok
+          ? "참여자 이메일로 검사를 보내드려요. 12월 20일(일)까지 모두 마쳐 주세요. 1월 교육 날짜는 담당자 휴대폰으로 연락드릴게요."
+          : "자리가 나면 신청한 순서대로 담당자 휴대폰으로 연락드릴게요.";
+        el("form").hidden = true;
+        el("info").hidden = true;
+        el("done").hidden = false;
+        el("done").scrollIntoView({ block: "center" });
+        el("done").focus({ preventScroll: true });
+      } catch (err) {
+        if (err.state && err.state.state) {
+          // 보내는 사이 상황이 바뀐 경우: 최신 상황으로 화면을 바꾸고 이유를 알립니다.
+          try { state = (await call({ action: "status" })).state; } catch { /* 다음 확인 때 바뀝니다 */ }
+        }
+        sending = false;
+        el("submit").textContent = shownMode === "wait" ? "대기 신청하기" : "신청하기";
+        paint();
+        showError(err.message, err.error === "too_many" ? "headcount" : err.error === "duplicate" ? "lead_phone" : err.field);
+      } finally {
+        sending = false;
+        el("submit").disabled = false;
+        if (finished) paint();
+      }
+    });
+
+    async function start() {
+      await refresh();
+      const weeks = (state && state.weeks) || [];
+      const regions = (state && state.regions) || [];
+      el("region").replaceChildren(h("option", { value: "", textContent: "골라 주세요" }), ...regions.map((r) => h("option", { value: r, textContent: "대전 " + r })));
+      el("weeks").replaceChildren(...weeks.map((w) => h("label", {}, h("input", { type: "checkbox", value: w }), w)));
+    }
+    start();
+    setInterval(() => { if (state && !finished) refresh(); }, 15000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && !finished) (state ? refresh() : start()); });
+  </script>
+</body>
+</html>

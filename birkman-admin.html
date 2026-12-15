@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src https://xtuanrjjdzstqzoitesb.supabase.co; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>버크만 신청 명단</title>
+  <!-- 이 파일에는 신청자 정보가 없습니다. Google로 로그인한 대표와 등록된 담당자에게만 서버 함수(birkman-apply)가 명단을 내려 줍니다. -->
+  <style>
+    :root { color-scheme: light; --navy: #1f2d87; --orange: #c94e22; --ink: #1c2240; --muted: #5d6480; --line: #dfe2ee; --bg: #f5f6fb; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: 15px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+    button, input { font: inherit; color: inherit; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 60px; }
+    .center { max-width: 400px; margin: 18vh auto 0; padding: 0 20px; text-align: center; }
+    h1 { font-size: 22px; margin: 0; }
+    h2 { font-size: 17px; margin: 26px 0 8px; }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .sp { flex: 1; }
+    .btn { border: 1px solid #c8cde0; background: #fff; border-radius: 9px; padding: 8px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .btn.main { background: var(--navy); border-color: var(--navy); color: #fff; }
+    .btn.red { color: #b3261e; }
+    .btn:disabled { opacity: .5; }
+    .sum { background: var(--navy); color: #fff; border-radius: 14px; padding: 16px 18px; margin: 14px 0; }
+    .sum b { font-size: 24px; }
+    .sum p { margin: 2px 0 0; color: #dfe3ff; font-size: 14px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 10px; }
+    .card.off { opacity: .65; }
+    .card h3 { margin: 0; font-size: 17px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .warn { color: var(--orange); font-weight: 700; }
+    .card .bar { margin-top: 10px; }
+    .card label { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-weight: 600; font-size: 14px; }
+    input[type=text], input[type=tel], input[type=email], input[type=number] { border: 1px solid #c8cde0; border-radius: 8px; padding: 8px 10px; background: #fff; font-size: 16px; min-width: 0; }
+    input[type=number] { width: 72px; }
+    .person { display: grid; grid-template-columns: 24px minmax(0, 3fr) minmax(0, 4fr) minmax(0, 6fr) auto; gap: 6px; align-items: center; margin-top: 8px; }
+    .person b { color: var(--navy); text-align: center; }
+    .person .wrong { border-color: #b3261e; background: #fff6f5; }
+    .people-msg { color: #b3261e; font-weight: 700; font-size: 14px; margin: 8px 0 0; }
+    @media (max-width: 600px) { .person { grid-template-columns: 20px minmax(0, 3fr) minmax(0, 6fr) auto; } .person input { padding: 8px 7px; } .person input[type=email] { grid-column: 2 / 4; } .person button { grid-column: 4; grid-row: 1; } }
+    details { margin-top: 10px; }
+    summary { cursor: pointer; font-weight: 700; font-size: 14px; color: var(--navy); }
+    .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    .grow { flex: 1 1 150px; }
+    #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 10px; padding: 11px 16px; max-width: 90vw; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="birkman-people.js"></script>
+</head>
+<body>
+  <div class="center" id="gate"><h1>버크만 신청 명단</h1><p class="muted" id="gate-text">불러오는 중이에요</p><button class="btn main" id="login" hidden>Google로 로그인</button> <button class="btn" id="switch" hidden>다른 계정으로 로그인</button></div>
+  <div class="wrap" id="app" hidden>
+    <div class="bar"><h1>버크만 신청 명단</h1><span class="sp"></span><button class="btn" id="reload">새로고침</button><button class="btn" id="logout">로그아웃</button></div>
+    <div class="sum" id="sum"></div>
+    <div class="bar"><button class="btn main" id="csv">확정 참여자 명단 내려받기</button><button class="btn" id="copy-link">신청 주소 복사</button><button class="btn" id="toggle"></button></div>
+    <div id="teams"></div>
+    <details class="box" style="margin-top:22px"><summary>팀 직접 넣기 (전화 신청, 남은 자리 채우기)</summary>
+      <p class="muted">인원 제한 없이 넣을 수 있지만 남은 자리를 넘길 수는 없어요. 마감된 뒤에도 넣을 수 있어요.</p>
+      <div class="bar"><input class="grow" type="text" id="a-org" placeholder="기관·회사 이름"><input class="grow" type="text" id="a-name" placeholder="담당자 이름"><input class="grow" type="text" id="a-phone" placeholder="담당자 휴대폰 (선택)"></div>
+      <div id="a-people"></div>
+      <button class="btn main" id="a-save" style="margin-top:12px">명단에 넣기</button>
+    </details>
+    <details class="box" id="managers-box" style="margin-top:10px" hidden><summary>함께 보는 담당자</summary>
+      <p class="muted">여기에 넣은 Google 계정은 이 명단을 보고 고칠 수 있어요.</p>
+      <div id="managers"></div>
+      <div class="bar" style="margin-top:8px"><input class="grow" type="text" id="m-name" placeholder="이름"><input class="grow" type="email" id="m-email" placeholder="Google 이메일"><button class="btn" id="m-add">추가</button></div>
+    </details>
+  </div>
+  <div id="toast" role="status" hidden></div>
+  <script>
+    const URL_ = "https://xtuanrjjdzstqzoitesb.supabase.co";
+    const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0dWFucmpqZHpzdHF6b2l0ZXNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2MjEyMzgsImV4cCI6MjEwNTE5NzIzOH0.DVjT-eFQQOhMF2bFisdh-INm1EbWMH3-swQ1hKdsxvw";
+    const el = (id) => document.getElementById(id);
+    const sb = window.supabase.createClient(URL_, KEY);
+    let data = null, busy = false, addEditor = null;
+    const drafts = new Map(); // 저장하기 전에 고치고 있던 명단 (화면을 다시 그려도 남게)
+    const opened = new Set();
+    const here = () => location.origin + location.pathname;
+    const applyUrl = () => here().replace("birkman-admin.html", "birkman.html");
+
+    function h(tag, props, ...kids) {
+      const e = Object.assign(document.createElement(tag), props || {});
+      e.append(...kids.filter((k) => k !== null && k !== undefined && k !== ""));
+      return e;
+    }
+    let timer;
+    function toast(text) { el("toast").textContent = text; el("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => { el("toast").hidden = true; }, 3200); }
+    function gate(text, login, other) { el("app").hidden = true; el("gate").hidden = false; el("gate-text").textContent = text; el("login").hidden = !login; el("switch").hidden = !other; }
+
+    async function call(body) {
+      const { data: s } = await sb.auth.getSession();
+      if (!s.session) { gate("허용된 Google 계정으로 로그인해 주세요.", true); return null; }
+      let res;
+      try { res = await fetch(URL_ + "/functions/v1/birkman-apply", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + s.session.access_token }, body: JSON.stringify(body), cache: "no-store" }); }
+      catch { throw new Error("인터넷 연결을 확인해 주세요."); }
+      const out = await res.json().catch(() => ({}));
+      if (res.status === 401) { gate("로그인이 만료됐어요. 다시 로그인해 주세요.", true); return null; }
+      if (res.status === 403 && out.error === "not_member") { gate((out.email || "이 계정") + "은 아직 볼 수 없는 계정이에요. 대표님께 담당자 등록을 부탁해 주세요.", false, true); return null; }
+      if (!res.ok) throw new Error(out.message || "처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      return out;
+    }
+    async function run(body, done) {
+      if (busy) return false;
+      busy = true;
+      try { const out = await call(body); if (!out) return false; data = out; paint(); if (done) toast(done); return true; }
+      catch (err) { if (data) { toast(err.message); if (!body.participants) paint(); /* 명단을 고치던 중이면 적은 글을 지우지 않습니다 */ } else gate(err.message, false); return false; }
+      finally { busy = false; }
+    }
+
+    const phone = (d) => d.replace(/^(01\d)(\d{3,4})(\d{4})$/, "$1-$2-$3");
+    const when = (iso) => new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+    // 참여자 명단 편집기: 사람마다 이름·휴대폰·이메일 칸이 있고 모두 필수. 엑셀을 올리면 칸이 채워집니다.
+    const KEYS = [["name", "text", "이름"], ["phone", "tel", "휴대폰"], ["email", "email", "이메일"]];
+    function peopleEditor(start, onchange) {
+      const P = window.BirkmanPeople, list = h("div"), msg = h("p", { className: "people-msg", hidden: true });
+      let rows = start.length ? start.map((p) => Object.assign({}, p)) : [{}];
+      const say = (text) => { msg.textContent = text; msg.hidden = !text; };
+      const draw = () => {
+        list.replaceChildren(...rows.map((p, i) => h("div", { className: "person" }, h("b", {}, String(i + 1)),
+          ...KEYS.map(([k, type, label]) => h("input", { type, value: p[k] || "", placeholder: label, maxLength: k === "email" ? 200 : 40, ariaLabel: i + 1 + "번 " + label, oninput: (e) => { p[k] = e.target.value; e.target.classList.remove("wrong"); if (onchange) onchange(rows); } })),
+          h("button", { className: "btn red", type: "button", title: i + 1 + "번 참여자 빼기", onclick: () => { rows.splice(i, 1); if (!rows.length) rows = [{}]; say(""); draw(); if (onchange) onchange(rows); } }, "빼기"))));
+      };
+      const file = h("input", { type: "file", accept: ".xlsx,.csv", hidden: true, onchange: async () => {
+        const f = file.files[0]; file.value = "";
+        if (!f) return;
+        try { const people = await P.read(f); if (rows.some((p) => p.name || p.phone || p.email) && !confirm("지금 칸에 있는 명단을 파일의 " + people.length + "명으로 바꿀까요?")) return; rows = people; draw(); if (onchange) onchange(rows); say(""); check() && toast(people.length + "명을 넣었어요. 확인하고 저장해 주세요."); }
+        catch (err) { say(err.message); }
+      } });
+      function check() {
+        let empty = 0, odd = "";
+        [...list.children].forEach((row, i) => KEYS.forEach(([k, , label], j) => {
+          const v = (rows[i][k] || "").trim(), bad = !v || (k === "phone" && !P.isPhone(v)) || (k === "email" && !P.isEmail(v));
+          if (!v) empty++; else if (bad && !odd) odd = i + 1 + "번 참여자의 " + label + " 칸을 확인해 주세요.";
+          row.children[j + 1].classList.toggle("wrong", bad);
+        }));
+        say(empty ? "빈칸이 " + empty + "개 있어요. 이름, 휴대폰, 이메일을 모두 채워 주세요." : odd);
+        return !empty && !odd;
+      }
+      draw();
+      return {
+        // 빈칸이나 틀린 칸이 있으면 표시하고 null
+        value: () => (check() ? rows.map((p) => ({ name: p.name.trim(), phone: p.phone.trim(), email: p.email.trim() })) : null),
+        reset: () => { rows = [{}]; say(""); draw(); },
+        nodes: [list, h("div", { className: "bar", style: "margin-top:8px" },
+          h("button", { className: "btn", type: "button", onclick: () => { rows.push({}); draw(); if (onchange) onchange(rows); list.lastChild.querySelector("input").focus(); } }, "한 명 추가"),
+          h("button", { className: "btn", type: "button", onclick: () => file.click() }, "엑셀 올리기"),
+          h("a", { href: "birkman-template.xlsx", download: "버크만_참여자_명단.xlsx" }, "엑셀 양식 내려받기"), file), msg],
+      };
+    }
+    async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch { prompt("아래 내용을 복사하세요", text); } }
+
+    function card(a) {
+      const people = a.participants || [], name = a.org + (a.team ? " " + a.team : "");
+      const set = (patch, done) => run(Object.assign({ action: "update", id: a.id }, patch), done);
+      const sent = h("input", { type: "checkbox", checked: !!a.tests_sent_at, onchange: (e) => set({ tests_sent: e.target.checked }, e.target.checked ? "검사 보냄으로 표시했어요" : "표시를 풀었어요") });
+      const done = h("input", { type: "number", min: 0, max: a.headcount, value: a.done_count, onchange: (e) => set({ done_count: Number(e.target.value) }, "응답 완료 인원을 저장했어요") });
+      const editor = peopleEditor((drafts.get(a.id) || people).map((p) => Object.assign({}, p, { phone: phone(p.phone || "") })), (rows) => drafts.set(a.id, rows));
+      const memo = h("input", { type: "text", className: "grow", value: a.admin_memo, placeholder: "메모", maxLength: 500, onchange: (e) => set({ admin_memo: e.target.value }, "메모를 저장했어요") });
+      const status = (to, label, ask, red) => h("button", { className: "btn" + (red ? " red" : ""), onclick: () => { if (!ask || confirm(ask)) set({ status: to }, to === "confirmed" ? "확정했어요" : "신청을 취소했어요"); } }, label);
+      return h("div", { className: "card" + (a.status === "cancelled" ? " off" : "") },
+        h("h3", {}, name + " · " + a.headcount + "명"),
+        h("div", { className: "muted" }, [("B-" + String(a.id).padStart(3, "0")), a.region ? "대전 " + a.region : "", when(a.created_at) + " 신청", a.source === "admin" ? "직접 넣음" : ""].filter(Boolean).join(" · ")),
+        h("div", {}, a.lead_name + " ", a.lead_phone ? h("a", { href: "tel:" + a.lead_phone, textContent: phone(a.lead_phone) }) : "", a.lead_email ? " · " + a.lead_email : ""),
+        (a.weeks || []).length ? h("div", { className: "muted" }, "1월 교육 희망: " + a.weeks.join(", ")) : null,
+        a.note ? h("div", {}, "남긴 말: " + a.note) : null,
+        a.status === "confirmed" && people.length !== a.headcount ? h("div", { className: "warn" }, "참여자 명단이 아직 없어요. 담당자에게 받아서 아래에 넣어 주세요.") : null,
+        a.status === "confirmed" ? h("div", { className: "bar" }, h("label", {}, sent, "검사 보냄"), h("label", {}, "응답 완료", done, "/ " + a.headcount + "명")) : null,
+        h("details", { open: opened.has(a.id), ontoggle: (e) => { if (e.target.open) opened.add(a.id); else opened.delete(a.id); } }, h("summary", {}, "참여자 명단 " + people.length + "명" + (drafts.has(a.id) ? " (저장 전)" : "")), ...editor.nodes,
+          h("div", { className: "bar" }, h("button", { className: "btn main", onclick: async () => { const list = editor.value(); if (!list) return; const kept = drafts.get(a.id); drafts.delete(a.id); if (!(await set({ participants: list }, "명단을 저장했어요")) && kept) drafts.set(a.id, kept); } }, "명단 저장"),
+            h("button", { className: "btn", onclick: () => copy(people.map((p) => p.email).join(", "), "이메일을 복사했어요") }, "이메일만 복사"))),
+        h("div", { className: "bar" }, memo,
+          a.status !== "confirmed" ? status("confirmed", a.status === "waiting" ? "확정하기" : "다시 확정하기") : null,
+          a.status !== "cancelled" ? status("cancelled", "신청 취소", name + " 신청을 취소할까요? " + (a.status === "confirmed" ? a.headcount + "자리가 다시 비어요." : ""), true) : null));
+    }
+
+    function paint() {
+      const s = data.state, all = data.applications, by = (k) => all.filter((a) => a.status === k);
+      const ok = by("confirmed"), done = ok.reduce((n, a) => n + a.done_count, 0);
+      el("gate").hidden = true; el("app").hidden = false;
+      const label = s.force_closed ? "직접 닫아 둔 상태예요" : s.past_deadline ? "마감 시간이 지나 닫혔어요" : s.state === "full" ? "정원이 차서 대기 신청만 받고 있어요" : "신청을 받고 있어요";
+      el("sum").replaceChildren(h("b", {}, "확정 " + s.taken + " / " + s.capacity + "명"),
+        h("p", {}, label + ". 남은 자리 " + s.remaining + "명, 대기 " + s.waiting + "팀"),
+        h("p", {}, "검사 보냄 " + ok.filter((a) => a.tests_sent_at).length + " / " + ok.length + "팀, 응답 완료 " + done + "명 (12월 20일까지)"));
+      el("toggle").textContent = s.force_closed ? "신청 다시 열기" : "신청 지금 닫기";
+      const group = (title, rows) => rows.length ? [h("h2", {}, title + " " + rows.length + "팀"), ...rows.map(card)] : [];
+      el("teams").replaceChildren(...group("확정", ok), ...group("대기", by("waiting")), ...group("취소", by("cancelled")));
+      if (!all.length) el("teams").replaceChildren(h("p", { className: "muted" }, "아직 신청이 없어요. 신청 주소를 링크트리에 넣으면 여기에 쌓여요."));
+      el("managers-box").hidden = !data.managers;
+      el("managers").replaceChildren(...(data.managers || []).map((m) => h("div", { className: "bar" }, h("span", {}, (m.name ? m.name + " · " : "") + m.email), h("button", { className: "btn red", onclick: () => run({ action: "manager_remove", email: m.email }, "담당자에서 뺐어요") }, "빼기"))));
+    }
+
+    el("csv").onclick = () => {
+      const rows = [["접수번호", "기관", "팀", "이름", "휴대폰", "이메일"]];
+      for (const a of data.applications.filter((x) => x.status === "confirmed")) for (const p of a.participants || []) rows.push(["B-" + String(a.id).padStart(3, "0"), a.org, a.team, p.name, phone(p.phone || ""), p.email]);
+      if (rows.length === 1) return toast("확정된 참여자가 아직 없어요.");
+      // 엑셀이 수식으로 읽지 않도록 = + - @ 로 시작하는 글자 앞에 작은따옴표를 붙입니다.
+      const cell = (v) => '"' + String(v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
+      const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+      h("a", { href: url, download: "birkman_participants.csv" }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
+    el("copy-link").onclick = () => copy(applyUrl(), "신청 주소를 복사했어요");
+    el("toggle").onclick = () => { const closing = !data.state.force_closed; if (!closing || confirm("지금 신청을 닫을까요? 언제든 다시 열 수 있어요.")) run({ action: "close", closed: closing }, closing ? "신청을 닫았어요" : "신청을 다시 열었어요"); };
+    el("reload").onclick = () => run({ action: "list" }, "새로 불러왔어요");
+    el("a-save").onclick = async () => {
+      const list = addEditor.value();
+      if (!list) return;
+      const ok = await run({ action: "add", org: el("a-org").value, lead_name: el("a-name").value, lead_phone: el("a-phone").value, participants: list }, "명단에 넣었어요");
+      if (ok) { for (const id of ["a-org", "a-name", "a-phone"]) el(id).value = ""; addEditor.reset(); }
+    };
+    el("m-add").onclick = async () => { if (await run({ action: "manager_add", name: el("m-name").value, email: el("m-email").value }, "담당자를 추가했어요")) { el("m-name").value = ""; el("m-email").value = ""; } };
+    const login = () => sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: here(), queryParams: { prompt: "select_account" } } });
+    el("login").onclick = login;
+    el("switch").onclick = async () => { await sb.auth.signOut({ scope: "local" }); login(); };
+    el("logout").onclick = async () => { await sb.auth.signOut({ scope: "local" }); data = null; gate("로그아웃했어요.", true); };
+    addEditor = peopleEditor([]);
+    el("a-people").replaceChildren(...addEditor.nodes);
+    run({ action: "list" });
+  </script>
+</body>
+</html>
