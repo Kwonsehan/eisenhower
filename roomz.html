@@ -875,7 +875,9 @@
       let body = "", next = null;
       if (r.status === "new") {
         next = "asked";
-        if (!isBroker(r) && state.sms.ask) body = state.sms.ask.split("{이름}").join(r.name);
+        // 계약 만기일이 분명한 사람은 서버가 계산해 준 주(ask_week)를 먼저 제안하는 문안으로 엽니다.
+        if (!isBroker(r) && r.ask_week && state.sms.ask_week) body = state.sms.ask_week.split("{월}").join(String(r.ask_week.month)).split("{주}").join(String(r.ask_week.week)).split("{이름}").join(r.name);
+        else if (!isBroker(r) && state.sms.ask) body = state.sms.ask.split("{이름}").join(r.name);
         else if (isBroker(r) && smsParts().length) body = smsParts()[0].split("{이름}").join(r.name);
       } else if (r.week_month && (isDue(r) || r.status === "confirm_sent") && state.sms.confirm) {
         body = state.sms.confirm.split("{월}").join(String(r.week_month)).split("{주}").join(String(r.week_no));
@@ -918,7 +920,9 @@
       let sms = null;
       if (r.phone) {
         const link = smsLink(r);
-        sms = h("a", { class: "btn small", href: link.href, title: "문자 앱 열기", onclick: (e) => { e.stopPropagation(); if (editable && link.next) state.pendingSms = { id: r.id, next: link.next, at: Date.now() }; } }, "💬 문자");
+        // 계약 만기일로 제안할 주가 정해진 신규 신청자는, 문자에 들어갈 주를 버튼에 미리 보여 줍니다.
+        const offer = r.status === "new" && !isBroker(r) && r.ask_week && state.sms.ask_week ? r.ask_week.month + "월 " + r.ask_week.week + "주" : "";
+        sms = h("a", { class: "btn small", href: link.href, title: offer ? "문자 앱 열기 (계약 만기일에 맞춰 " + offer + " 상담을 제안해요)" : "문자 앱 열기", onclick: (e) => { e.stopPropagation(); if (editable && link.next) state.pendingSms = { id: r.id, next: link.next, at: Date.now() }; } }, offer ? "💬 " + offer : "💬 문자");
       }
       // 문자 보냄 여부: '신규'는 안 보냄, '예약 문의중(연락함)'은 보냄. 눌러서 서로 바꿉니다.
       // 그다음 단계로 넘어간 사람은 진행 단계를 보여 줍니다.
