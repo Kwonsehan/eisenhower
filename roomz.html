@@ -496,7 +496,7 @@
       <p class="hint">중개사무소에서 상담을 맡는 분들의 이름을 쉼표로 나눠 적어 주세요. '중개사무소 전달완료' 탭에서 배정자를 고르는 보기로 나와요.</p>
       <div class="as-edit"><input id="as-names" maxlength="300" placeholder="예: 김○○, 이○○" autocomplete="off"><button id="btn-as-save" class="btn" type="button">저장</button></div>
       <h3>중개사님 문자 양식</h3>
-      <p class="hint">'중개사무소 전달완료' 탭에서 즉시·한 달 이내 신청자의 💬 문자를 누르면, 이 내용이 채워진 채로 문자 앱이 열려요. {이름}이라고 적은 곳은 받는 분 이름으로 바뀌어요. 비워 두면 빈 문자로 열려요.</p>
+      <p class="hint">'중개사무소 전달완료' 탭에서 💬 문자를 누르면(즉시·한 달 이내 신청자, 예약 주가 되어 전달된 분 모두), 이 내용이 채워진 채로 문자 앱이 열려요. {이름}이라고 적은 곳은 받는 분 이름으로 바뀌어요. 비워 두면 빈 문자로 열려요.</p>
       <p class="hint">문자를 여러 통으로 나눠 보내려면, 통과 통 사이에 <b>---</b> 만 적은 줄을 넣어 주세요. 그러면 💬 문자를 누를 때 한 통씩 차례로 열리고, 어디까지 보냈는지 "문자 2/4 보냄"처럼 표시돼요.</p>
       <label>문자 내용<textarea id="bs-text" maxlength="3000" rows="10" placeholder="예: 안녕하세요 {이름}님! …"></textarea></label>
       <div class="bar"><span id="bs-count" class="hint"></span><span class="spacer"></span><button id="btn-bs-save" class="btn" type="button">문자 양식 저장</button></div>
@@ -920,9 +920,10 @@
       return { href: "sms:" + r.phone + (body ? mark + "body=" + encodeURIComponent(body) : ""), next: next };
     }
 
-    // 전달완료 탭의 문자 버튼 주소. 즉시·한 달 이내 신청자면 중개사님 양식을 채워서, 그 밖에는 빈 문자로 엽니다.
+    // 전달완료 탭의 문자 버튼 주소. 이 탭의 사람은 모두 중개사님이 연락할 사람이므로
+    // (즉시·한 달 이내 신청자, 예약 주가 되어 전달된 확정자) 누구에게나 중개사님 양식을 채워서 엽니다.
     function officeSmsHref(r, part) {
-      const parts = isBroker(r) ? smsParts() : [];
+      const parts = smsParts();
       const text = part === undefined ? (parts.length === 1 ? parts[0] : "") : parts[part] || "";
       const body = text.split("{이름}").join(r.name);
       const mark = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
@@ -1078,10 +1079,13 @@
       const sentPill = h("span", { class: "sent" });
       // 문자 버튼: 누르면 문자 앱이 열리고, 화면으로 돌아오면 보냈는지 물어 체크합니다.
       // 양식이 여러 통이면 다음에 보낼 통을 열고("문자 2/4"), 다 보냈거나 양식이 한 통이면 그냥 "문자"입니다.
-      const partTotal = isBroker(r) ? smsParts().length : 0;
+      const partTotal = smsParts().length;
       const partSent = Math.min(smsSent(r), partTotal);
+      // 중개사님이 이미 연락했는지. 즉시·한 달 이내 신청자는 '신규'를 벗어났으면 연락한 것으로 봅니다.
+      // 예약 주가 되어 전달된 사람은 단계가 대표의 문자로 넘어온 것이라, 소통 ㅇ가 있을 때만 연락한 것으로 봅니다.
+      const contacted = () => draft.talked === "y" || (isBroker(r) && r.status !== "new");
       // 양식 문자를 세기 전에 이미 연락한 것으로 표시된 사람은 다 보낸 것으로 봅니다.
-      const legacySent = partSent === 0 && (draft.talked === "y" || r.status !== "new");
+      const legacySent = partSent === 0 && contacted();
       const partNext = partTotal > 1 && partSent < partTotal && !legacySent ? partSent : -1; // 다음에 보낼 통(0부터), 없으면 -1
       const smsBtn = r.phone
         ? (partNext >= 0
@@ -1110,11 +1114,12 @@
         pointBox.hidden = !(o === "contract" || draft.point);
         reasonBox.hidden = !((o && o !== "contract") || draft.reason);
         talked.paint(); met.paint();
-        const sent = draft.talked === "y" || r.status !== "new";
+        const sent = contacted();
         const partly = partNext > 0; // 여러 통 가운데 일부만 보낸 상태
         sentPill.className = "sent " + (partly ? "part" : sent ? "yes" : "no");
+        // 날짜는 즉시·한 달 이내 신청자에게만 붙입니다. (전달된 확정자의 연락 날짜는 대표가 문자한 날이라 중개사님 문자와 다름)
         sentPill.textContent = partly ? "문자 " + partSent + "/" + partTotal + " 보냄"
-          : sent ? "문자 보냄" + (shortDate(r.contacted_at) ? " · " + shortDate(r.contacted_at) : "") : "문자 안 보냄";
+          : sent ? "문자 보냄" + (isBroker(r) && shortDate(r.contacted_at) ? " · " + shortDate(r.contacted_at) : "") : "문자 안 보냄";
         // 결과까지 적힌 사람은 결과만 보여 줍니다.
         sentPill.hidden = Boolean(o);
       }
