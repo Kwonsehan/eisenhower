@@ -224,6 +224,8 @@
     }
     .due-dot { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--warn); }
     .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+    .elsewhere { display: block; width: 100%; margin: 0 0 12px; white-space: normal; text-align: left; border-color: var(--accent); color: var(--accent); }
+    .empty .elsewhere { margin: 16px 0 0; text-align: center; }
     .foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 28px; }
 
     @media (max-width: 760px) {
@@ -745,7 +747,9 @@
 
     function count(filter, who) { return state.list.filter((r) => !delivered(r) && FILTERS[filter](r) && WHO[who || state.who](r)).length; }
 
-    function setFilter(filter, who) { state.filter = filter; if (who) state.who = who; render(); }
+    // 걸러 보기 단추를 누르면 찾던 말은 지웁니다. (찾는 동안에는 단추와 상관없이 탭 전체에서 찾기 때문)
+    function clearQuery() { state.query = ""; el("search").value = ""; }
+    function setFilter(filter, who) { state.filter = filter; if (who) state.who = who; clearQuery(); render(); }
 
     function renderTiles() {
       const tiles = [
@@ -775,11 +779,30 @@
         h("button", { class: "chip" + (state.filter === c.key ? " on" : ""), type: "button", onclick: () => setFilter(c.key) }, c.label, h("b", { text: String(count(c.key)) }))));
     }
 
+    // 이름은 띄어쓰기를 빼고 비교하고, 번호는 숫자만 남겨 비교합니다 (하이픈·띄어쓰기·+82를 넣어도 찾음).
+    // 이름과 번호를 함께 적으면("김 5874") 둘 다 맞는 사람만 찾습니다.
     function matchesQuery(r) {
       const q = state.query.trim().toLowerCase();
       if (!q) return true;
-      const digits = q.replace(/\D/g, "");
-      return r.name.toLowerCase().includes(q) || (digits.length >= 3 && r.phone.includes(digits));
+      let digits = q.replace(/\D/g, "");
+      if (digits.startsWith("82") && digits.length >= 5) digits = "0" + digits.slice(2);
+      const words = q.replace(/[\d\s\-+().]/g, "");
+      const name = String(r.name || "").toLowerCase().replace(/\s/g, "");
+      const phone = String(r.phone || "");
+      if (name.includes(q.replace(/\s/g, ""))) return true;
+      if (words && !name.includes(words)) return false;
+      if (digits.length >= 3) return phone.includes(digits);
+      // 숫자를 한두 개만 적었을 때는 아직 번호로 거르지 않습니다 (세 자리부터 찾음).
+      return true;
+    }
+    function searching() { return state.query.trim() !== ""; }
+    // 찾는 사람이 다른 탭에 있으면 그 탭으로 가는 단추를 보여 줍니다. inOffice: 지금 보는 탭이 '중개사무소 전달완료'인지
+    function elsewhereNode(inOffice) {
+      if (!searching()) return null;
+      const n = state.list.filter((r) => delivered(r) !== inOffice).filter(matchesQuery).length;
+      if (!n) return null;
+      const label = inOffice ? "예약자 관리" : "중개사무소 전달완료";
+      return h("button", { class: "btn elsewhere", type: "button", onclick: () => setTab(inOffice ? "mine" : "office") }, "🔎 '" + label + "' 탭에 " + n + "명 있어요 · 눌러서 보기");
     }
 
     function groupHead(key, rows) {
@@ -972,11 +995,15 @@
     }
 
     function renderGroups() {
-      const rows = state.list.filter((r) => !delivered(r) && FILTERS[state.filter](r) && WHO[state.who](r)).filter(matchesQuery);
+      // 찾는 말이 있으면 걸러 보기 단추와 상관없이 이 탭의 모든 사람(보류·취소 포함)에게서 찾습니다.
+      const rows = searching()
+        ? state.list.filter((r) => !delivered(r)).filter(matchesQuery)
+        : state.list.filter((r) => !delivered(r) && FILTERS[state.filter](r) && WHO[state.who](r));
+      const elsewhere = elsewhereNode(false);
       if (!rows.length) {
         const text = state.list.length === 0 ? "아직 등록된 예약자가 없어요. 텔레그램 비서에게 신청 내용을 붙여 넣거나, 위의 [+ 예약자 추가]로 넣을 수 있어요."
-          : state.query ? "찾는 사람이 없어요." : "여기에 해당하는 사람이 없어요.";
-        el("groups").replaceChildren(h("div", { class: "empty", text: text }));
+          : searching() ? (elsewhere ? "이 탭에는 찾는 사람이 없어요." : "찾는 사람이 없어요.") : "여기에 해당하는 사람이 없어요.";
+        el("groups").replaceChildren(h("div", { class: "empty" }, text, elsewhere));
         return;
       }
       const groups = new Map();
@@ -994,7 +1021,7 @@
         return closedOnly ? b.localeCompare(a) : a.localeCompare(b);
       });
       // 묶음 안에서는: 문자 안 보낸 사람이 맨 위, 그다음부터는 단계순. 같은 단계 안에서는 최근에 신청한 사람이 위.
-      el("groups").replaceChildren(...keys.map((key) => {
+      el("groups").replaceChildren(elsewhere || "", ...keys.map((key) => {
         const list = groups.get(key).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || appliedTime(b) - appliedTime(a) || b.id - a.id);
         return h("section", { class: "group" }, groupHead(key, list), h("div", { class: "list" }, list.map(rowNode)));
       }));
@@ -1028,7 +1055,7 @@
         Object.keys(OUTCOME).map((o) => ({ key: o, label: OUTCOME[o] })),
         [{ key: "closed", label: "보류·취소" }, { key: "all", label: "전체" }]);
       el("chips").replaceChildren(...chips.filter((c) => !(["rebook", "closed"].includes(c.key)) || officeRows(c.key).length || state.officeFilter === c.key).map((c) =>
-        h("button", { class: "chip" + (state.officeFilter === c.key ? " on" : ""), type: "button", onclick: () => { state.officeFilter = c.key; render(); } }, c.label, h("b", { text: String(officeRows(c.key).length) }))));
+        h("button", { class: "chip" + (state.officeFilter === c.key ? " on" : ""), type: "button", onclick: () => { state.officeFilter = c.key; clearQuery(); render(); } }, c.label, h("b", { text: String(officeRows(c.key).length) }))));
     }
 
     // 한 사람의 기록 줄. 엑셀의 한 줄처럼 여기서 바로 고치고, 고치는 대로 저장합니다.
@@ -1146,17 +1173,19 @@
     }
 
     function renderOffice() {
-      const rows = officeRows(state.officeFilter).filter(matchesQuery);
+      // 찾는 말이 있으면 걸러 보기 단추와 상관없이 이 탭의 모든 사람(결과가 적힌 사람 포함)에게서 찾습니다.
+      const rows = searching() ? officeRows("all").filter(matchesQuery) : officeRows(state.officeFilter);
+      const elsewhere = elsewhereNode(true);
       if (!rows.length) {
-        const text = state.query ? "찾는 사람이 없어요."
+        const text = searching() ? (elsewhere ? "이 탭에는 찾는 사람이 없어요." : "찾는 사람이 없어요.")
           : state.officeFilter === "todo" ? "결과를 적을 사람이 없어요. 모두 기록됐어요 👍" : "여기에 해당하는 사람이 없어요.";
-        el("office").replaceChildren(h("div", { class: "empty", text: text }));
+        el("office").replaceChildren(h("div", { class: "empty" }, text, elsewhere));
         return;
       }
       // 결과 적을 사람은 최근에 넘어온 사람부터, 기록된 사람은 상담한 날이 최근인 사람부터
-      const key = (r) => (state.officeFilter === "todo" ? "" : resultDay(r));
+      const key = (r) => (state.officeFilter === "todo" || searching() ? "" : resultDay(r));
       rows.sort((a, b) => key(b).localeCompare(key(a)) || appliedTime(b) - appliedTime(a) || b.id - a.id);
-      el("office").replaceChildren(...rows.map(officeCard));
+      el("office").replaceChildren(elsewhere || "", ...rows.map(officeCard));
     }
 
     // ── 상담 일정 (달력) ──
@@ -2104,7 +2133,8 @@
     });
     el("btn-refresh").addEventListener("click", async () => { await load(false); if (!el("view-app").hidden) toast("새로 불러왔어요"); });
     el("btn-add").addEventListener("click", () => openEdit(null));
-    el("search").addEventListener("input", (e) => { state.query = e.target.value; renderGroups(); });
+    // 찾는 말이 바뀌면 지금 보고 있는 탭의 목록을 다시 그립니다. (전에는 '예약자 관리' 목록만 다시 그려서, 전달완료 탭에서는 찾기가 먹지 않았음)
+    el("search").addEventListener("input", (e) => { state.query = e.target.value; if (state.tab === "office") renderOffice(); else if (state.tab !== "cal") renderGroups(); });
     el("form-edit").addEventListener("submit", saveEdit);
     el("btn-cancel").addEventListener("click", () => el("dlg-edit").close());
     el("btn-delete").addEventListener("click", deleteEditing);
