@@ -191,8 +191,17 @@
     .cal-item { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
     .cal-item .t { font-weight: 700; min-width: 44px; }
     .cal-item.old { opacity: .55; }
-    .picked { display: grid; grid-template-columns: minmax(0, 1fr) 138px auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
-    .picked input { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 14px; color: var(--text); }
+    .picked { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+    .timebtn { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .timebtn.unset { color: var(--accent); border-color: var(--accent); }
+    .slotbox { padding: 2px 0 12px; }
+    .slotbox .ap { font-size: 12px; font-weight: 700; color: var(--muted); margin: 8px 0 5px; }
+    .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .slot { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 10px 0; font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+    .slot:hover { border-color: var(--accent); }
+    .slot.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .slot-custom { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+    .slot-custom input { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 14px; color: var(--text); }
     .as-edit { display: flex; gap: 8px; }
     .as-edit input { flex: 1; min-width: 0; }
     .res-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin: 4px 0; }
@@ -418,7 +427,7 @@
   <dialog id="dlg-dates">
     <div class="dlg">
       <h2>📅 상담 예약일</h2>
-      <p class="hint">날짜를 누르면 체크돼요. 미룬 경우 새 날짜를 더 체크하면 둘 다 남고, 가장 늦은 날이 지금 예약일이에요. 날짜 아래 숫자는 그날 이미 잡힌 다른 상담 수예요.</p>
+      <p class="hint">날짜를 누르면 체크되고, 아래에 나오는 시간 가운데 하나를 누르면 시간까지 정해져요. 미룬 경우 새 날짜를 더 체크하면 둘 다 남고, 가장 늦은 날이 지금 예약일이에요. 날짜 아래 숫자는 그날 이미 잡힌 다른 상담 수예요.</p>
       <div class="cal-nav"><button id="dates-prev" type="button" aria-label="이전 달">‹</button><b id="dates-month"></b><button id="dates-next" type="button" aria-label="다음 달">›</button></div>
       <div id="dates-grid" class="cal-grid pick"></div>
       <div id="dates-list"></div>
@@ -1250,8 +1259,13 @@
     }
 
     // ── 상담 예약일 고르기 (여러 날 체크, 시간은 선택) ──
-    const picker = { ym: "", map: new Map(), exceptId: 0, done: null };
+    // 시간은 휴대폰 기본 시계 대신, 한 번 눌러 정하는 단추로 고릅니다 (08:00~23:00, 30분 간격). 그 밖의 시간은 '직접 입력'으로 넣습니다.
+    const TIME_SLOTS = [];
+    for (let m = 8 * 60; m <= 23 * 60; m += 30) TIME_SLOTS.push(String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"));
+    // open: 시간 단추가 펼쳐져 있는 날짜 (한 번에 하루만 펼침)
+    const picker = { ym: "", map: new Map(), exceptId: 0, done: null, open: "" };
     function openDates(current, exceptId, done) {
+      picker.open = "";
       picker.map = new Map(current.map((entry) => [entry.slice(0, 10), entry.length > 10 ? entry.slice(11) : ""]));
       picker.exceptId = exceptId || 0;
       picker.done = done;
@@ -1267,18 +1281,34 @@
       el("dates-grid").replaceChildren(...monthCells(picker.ym, (day, d) => {
         const n = others.filter((e) => e.day === day).length;
         return h("button", { class: "day" + (picker.map.has(day) ? " on" : "") + (day === state.today ? " today" : ""), type: "button", "aria-pressed": picker.map.has(day) ? "true" : "false",
-          onclick: () => { if (picker.map.has(day)) picker.map.delete(day); else picker.map.set(day, ""); renderDates(); } },
+          // 새로 체크한 날은 시간 단추를 바로 펼쳐 보여 줍니다.
+          onclick: () => { if (picker.map.has(day)) { picker.map.delete(day); if (picker.open === day) picker.open = ""; } else { picker.map.set(day, ""); picker.open = day; } renderDates(); } },
           h("span", { class: "n", text: String(d) }), n ? h("span", { class: "cnt", text: String(n) }) : null);
       }));
       const days = [...picker.map.keys()].sort();
       el("dates-list").replaceChildren(...(days.length ? days.map((day, at) => {
-        const time = h("input", { type: "time", value: picker.map.get(day) || "", "aria-label": dayTitle(day) + " 시간" });
-        time.addEventListener("change", () => picker.map.set(day, time.value));
-        return h("div", { class: "picked" },
+        const value = picker.map.get(day) || "";
+        const open = picker.open === day;
+        const row = h("div", { class: "picked" },
           h("span", { text: dayTitle(day) + (days.length > 1 ? (at === days.length - 1 ? " · 지금 예약" : " · 미루기 전") : "") }),
-          time,
-          h("button", { class: "btn small", type: "button", "aria-label": dayTitle(day) + " 빼기", onclick: () => { picker.map.delete(day); renderDates(); } }, "빼기"));
-      }) : [h("p", { class: "hint", text: "아직 고른 날짜가 없어요." })]));
+          h("button", { class: "timebtn" + (value ? "" : " unset"), type: "button", "aria-expanded": open ? "true" : "false", "aria-label": dayTitle(day) + " 시간 " + (value || "고르기"),
+            onclick: () => { picker.open = open ? "" : day; renderDates(); } }, value ? "🕒 " + value : "🕒 시간 고르기"),
+          h("button", { class: "btn small", type: "button", "aria-label": dayTitle(day) + " 빼기", onclick: () => { picker.map.delete(day); if (picker.open === day) picker.open = ""; renderDates(); } }, "빼기"));
+        if (!open) return [row];
+        // 시간 단추: 누르면 그 시간으로 정하고 접습니다. 고른 시간을 다시 누르면 시간을 지웁니다.
+        const slot = (t) => h("button", { class: "slot" + (t === value ? " on" : ""), type: "button", "aria-pressed": t === value ? "true" : "false",
+          onclick: () => { if (t === value) picker.map.set(day, ""); else { picker.map.set(day, t); picker.open = ""; } renderDates(); } }, t);
+        const custom = h("input", { type: "time", value: value, "aria-label": dayTitle(day) + " 시간 직접 입력" });
+        custom.addEventListener("change", () => { picker.map.set(day, custom.value); if (custom.value) picker.open = ""; renderDates(); });
+        return [row, h("div", { class: "slotbox" },
+          h("div", { class: "ap", text: "오전" }), h("div", { class: "slots" }, TIME_SLOTS.filter((t) => t < "12:00").map(slot)),
+          h("div", { class: "ap", text: "오후" }), h("div", { class: "slots" }, TIME_SLOTS.filter((t) => t >= "12:00").map(slot)),
+          h("div", { class: "slot-custom" }, h("span", { text: "여기 없는 시간은 직접 입력" }), custom,
+            value ? h("button", { class: "btn small", type: "button", onclick: () => { picker.map.set(day, ""); renderDates(); } }, "시간 지우기") : null))];
+      }).flat() : [h("p", { class: "hint", text: "아직 고른 날짜가 없어요." })]));
+      // 시간 단추가 펼쳐졌으면 그 날짜 줄이 창의 위쪽에 오게 밀어, 오후 시간까지 한 화면에 보이게 합니다.
+      const box = el("dates-list").querySelector(".slotbox");
+      if (box && box.previousElementSibling) box.previousElementSibling.scrollIntoView({ block: "start", behavior: "smooth" });
     }
     function paintEditDates() {
       const btn = el("r-date");
@@ -2085,7 +2115,7 @@
     el("cal-next").addEventListener("click", () => { state.calYm = monthMove(state.calYm, 1); renderCalendar(); });
     el("dates-prev").addEventListener("click", () => { picker.ym = monthMove(picker.ym, -1); renderDates(); });
     el("dates-next").addEventListener("click", () => { picker.ym = monthMove(picker.ym, 1); renderDates(); });
-    el("dates-clear").addEventListener("click", () => { picker.map.clear(); renderDates(); });
+    el("dates-clear").addEventListener("click", () => { picker.map.clear(); picker.open = ""; renderDates(); });
     el("dates-cancel").addEventListener("click", () => el("dlg-dates").close());
     el("dates-ok").addEventListener("click", () => {
       const list = [...picker.map.keys()].sort().map((day) => (picker.map.get(day) ? day + " " + picker.map.get(day) : day));
