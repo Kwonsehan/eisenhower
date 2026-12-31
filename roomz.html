@@ -363,6 +363,8 @@
       .ocard .head .rec { justify-self: end; }
       .tel { padding: 7px 10px; }
       .office-note { display: none; }
+      .tabs .long { display: none; } .tabs button { flex: 1; font-size: 14px; }
+      .office-note.show { display: block; }
       header.top { gap: 6px; } header.top .btn { padding: 8px 9px; font-size: 13px; }
       .tile .lab { text-wrap: balance; }
     }
@@ -425,6 +427,7 @@
     <nav id="chips" class="chips" aria-label="상태로 걸러 보기"></nav>
     <main id="groups"></main>
     <main id="office" hidden></main>
+    <main id="opinion" hidden></main>
     <main id="calendar" hidden>
       <p class="office-note">배정자별 상담 일정이에요. 같은 날 같은 시간이라도 배정자가 다르면 함께 잡을 수 있어요. 날짜를 누르면 그날 상담이 아래에 나와요.</p>
       <nav id="cal-who" class="chips" aria-label="배정자로 걸러 보기"></nav>
@@ -639,7 +642,7 @@
     const NEEDS_WEEK = ["reserved", "confirm_sent", "confirmed", "handed_off"];
     // 상담 결과 (중개사님이 적는 관리표). 계약·미계약·노쇼·취소가 적히면 서버가 진행 중 명단에서 내립니다.
     const OUTCOME = { contract: "계약", no_contract: "미계약", cancelled: "취소", postponed: "연기", no_show: "노쇼", rebook: "재예약" };
-    const RESULT_KEYS = ["assignee", "visit_dates", "visit_date", "talked", "met", "reason", "point", "sms_sent", "replied"];
+    const RESULT_KEYS = ["assignee", "visit_dates", "visit_date", "talked", "met", "reason", "point", "sms_sent", "replied", "bye", "survey", "opinion"];
     // 중개사님 문자 양식을 통(문자 한 건) 단위로 나눕니다. "---"만 적은 줄이 통과 통 사이의 경계입니다.
     function smsParts(text) {
       const parts = [[]];
@@ -1162,6 +1165,59 @@
     for (const o of Object.keys(OUTCOME)) OFFICE_FILTERS[o] = (r) => r.outcome === o;
     function officeRows(filter) { return state.list.filter((r) => delivered(r) && OFFICE_FILTERS[filter](r)); }
 
+    // ── 의견 듣기 탭 (대표 전용) ──
+    // 중개사님께 넘어간 뒤 결과가 정해진 분. 중개사님이 결과를 적으면 저절로 이 탭으로 넘어옵니다.
+    // 중개사님을 만난 뒤 계약했거나 멈춘 분만 넣습니다. 만나기 전에 멈춘 분(한 달 이내로 바로 넘어간 분 포함)과
+    // 취소 문자를 받은 분은 개인정보를 지우는 쪽이라 넣지 않습니다.
+    // 홈페이지에서 설문을 받기 시작하면(SURVEY_OPEN=1) true로 바꿉니다. 그 전에는 문자 앱이 열리지 않습니다.
+    const SURVEY_ON = false;
+    const SURVEY_URL = "https://helproomz-web.onrender.com/survey/?t=";
+    const SURVEY_TEXT = {
+      stop: "안녕하세요! 도와줘룸즈 입니다!\n\n방 구하는 과정에서 아쉬웠던 점이 있으셨나요?\n더 나은 룸즈가 될 수 있게 한마디 부탁드려요!\n\n1분 설문: {주소}\n\n참여해주신 분들 중 추첨을 통해\n5천 원 상당 기프티콘을 드려요! 🎁\n\n오늘도 행복한 하루 되세요! 🙂",
+      done: "안녕하세요! 도와줘룸즈 입니다!\n\n새 집 계약을 축하드려요! 🏠\n룸즈와 함께한 과정이 어떠셨는지 들려주세요!\n\n1분 설문: {주소}\n\n참여해주신 분들 중 추첨을 통해\n5천 원 상당 기프티콘을 드려요! 🎁\n\n오늘도 행복한 하루 되세요! 🙂",
+    };
+    function opinionKind(r) {
+      const res = r.result || {};
+      if (res.bye === "y" || !(isBroker(r) || r.handed_off_at || res.visit_date)) return "";
+      if (r.outcome === "contract") return "done";
+      if (r.outcome === "no_show" || (!["no_contract", "cancelled"].includes(r.outcome) && r.status !== "cancelled")) return "";
+      // 미계약은 만난 뒤에 고르는 결과라, 만남 칸을 비워 뒀어도 만난 것으로 봅니다.
+      return res.met === "y" || (r.outcome === "no_contract" && res.met !== "n") ? "met" : "";
+    }
+    const OPINION_GROUPS = [["met", "만났지만 계약은 안 된 분", "아쉬웠던 점을 들어요"], ["done", "계약하신 분", "후기를 부탁드려요"]];
+    function opinionCard(r, kind) {
+      const res = r.result || {};
+      const text = SURVEY_TEXT[kind === "done" ? "done" : "stop"].split("{주소}").join(SURVEY_URL + (kind === "done" ? "done" : "stop"));
+      const mark = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+      const note = h("input", { type: "text", maxlength: "500", placeholder: "답장으로 들은 의견 적기", value: res.opinion || "", "aria-label": r.name + "님께 들은 의견" });
+      note.addEventListener("change", async () => {
+        try {
+          const data = await api("update", { id: r.id, result: withDates(Object.assign({}, r.result || {}, { opinion: note.value.trim() }), datesOf(r.result)) });
+          Object.assign(r, data.reservation); toast("적었어요");
+        } catch (err) { toast(err.message); }
+      });
+      const why = [res.assignee, res.reason || res.point].filter(Boolean).join(" · ");
+      return h("div", { class: "ocard" },
+        h("div", { class: "head" },
+          h("div", { class: "who1" }, h("button", { class: "nm", type: "button", title: "신청서 전체 내용 보기", onclick: () => openEdit(r) }, r.name, h("small", { text: "#" + r.id }))),
+          h("div", { class: "st" }, h("span", { class: "badge oc-" + (r.outcome || "cancelled"), text: OUTCOME[r.outcome] || "취소" })),
+          telNode(r),
+          r.phone && !SURVEY_ON ? h("button", { class: "btn small", type: "button", onclick: () => toast("설문은 아직 준비 중이에요. 켜면 보낼 수 있어요.") }, "🔒 설문 준비 중")
+          : r.phone ? h("a", { class: "btn small" + (res.survey ? "" : " sms-now"), href: "sms:" + r.phone + mark + "body=" + encodeURIComponent(text), onclick: () => { if (!res.survey) state.pendingSms = { id: r.id, next: "survey", at: Date.now() }; } }, res.survey ? "💬 다시 보내기" : "💬 설문 문자") : h("span"),
+          h("span", { class: "sent rec " + (res.survey ? "yes" : "no"), text: res.survey ? dateLabel(res.survey) + " 보냄" : "안 보냄" })),
+        why ? h("div", { class: "line" }, h("span", { class: "w", title: why, text: why })) : null,
+        note);
+    }
+    function renderOpinion() {
+      const rows = state.list.filter((r) => opinionKind(r) && matchesQuery(r)).sort((a, b) => Number(!!(a.result || {}).survey) - Number(!!(b.result || {}).survey) || String(b.outcome_at || b.updated_at).localeCompare(String(a.outcome_at || a.updated_at)));
+      el("opinion").replaceChildren(
+        h("p", { class: "office-note show", text: "중개사님이 만난 뒤 결과를 적은 분만 여기로 넘어와요. 만나기 전에 멈췄거나 취소 문자를 받은 분은 나오지 않아요." }),
+        ...(rows.length ? OPINION_GROUPS.map(([key, label, sub]) => {
+          const list = rows.filter((r) => opinionKind(r) === key);
+          return list.length ? h("section", { class: "group" }, h("div", { class: "group-head" }, h("h2", { text: label }), h("span", { class: "count", text: list.length + "명" }), h("span", { class: "range", text: sub })), h("div", { class: "list" }, limited("p" + key, list, 10, (r) => opinionCard(r, key)))) : "";
+        }) : [h("div", { class: "empty", text: searching() ? "찾는 사람이 없어요." : "아직 의견을 들을 분이 없어요." })]));
+    }
+
     function setTab(tab) {
       state.tab = tab;
       try { localStorage.setItem("roomz-tab", tab); } catch (e) { /* 저장소를 못 쓰는 환경 */ }
@@ -1171,9 +1227,10 @@
       const mine = state.list.filter((r) => !delivered(r) && ACTIVE.includes(r.status)).length;
       const todo = officeRows("todo").length;
       el("tabs").replaceChildren(
-        h("button", { class: state.tab === "mine" ? "on" : "", type: "button", onclick: () => setTab("mine") }, "예약자 관리", h("b", { text: String(mine) })),
-        h("button", { class: state.tab === "office" ? "on" : "", type: "button", onclick: () => setTab("office") }, "중개사무소 전달완료", h("b", { class: todo ? "warn" : "", title: "아직 진행 중인 사람", text: String(todo) })),
-        h("button", { class: state.tab === "cal" ? "on" : "", type: "button", onclick: () => setTab("cal") }, "상담 달력", h("b", { title: "오늘 상담 수", text: String(calendarEntries().filter((e) => e.day === state.today && e.current).length) })));
+        h("button", { class: state.tab === "mine" ? "on" : "", type: "button", onclick: () => setTab("mine") }, "예약자", h("span", { class: "long", text: " 관리" }), h("b", { text: String(mine) })),
+        h("button", { class: state.tab === "office" ? "on" : "", type: "button", onclick: () => setTab("office") }, h("span", { class: "long", text: "중개사무소 " }), "전달완료", h("b", { class: todo ? "warn" : "", title: "아직 진행 중인 사람", text: String(todo) })),
+        h("button", { class: state.tab === "cal" ? "on" : "", type: "button", onclick: () => setTab("cal") }, h("span", { class: "long", text: "상담 " }), "달력", h("b", { title: "오늘 상담 수", text: String(calendarEntries().filter((e) => e.day === state.today && e.current).length) })),
+        state.me.role === "owner" ? h("button", { class: state.tab === "opinion" ? "on" : "", type: "button", onclick: () => setTab("opinion") }, "의견", h("span", { class: "long", text: " 듣기" }), h("b", { title: "설문 문자를 아직 안 보낸 분", text: String(state.list.filter((r) => opinionKind(r) && !(r.result || {}).survey).length) })) : "");
     }
     function renderOfficeChips() {
       const chips = [{ key: "todo", label: "진행 중" }].concat(
@@ -1499,7 +1556,7 @@
       if (!state.tab) {
         let saved = "";
         try { saved = localStorage.getItem("roomz-tab") || ""; } catch (e) { /* 저장소를 못 쓰는 환경 */ }
-        state.tab = saved === "mine" || saved === "office" || saved === "cal" ? saved : (state.me.role === "owner" ? "mine" : "office");
+        state.tab = saved === "mine" || saved === "office" || saved === "cal" || (saved === "opinion" && state.me.role === "owner") ? saved : (state.me.role === "owner" ? "mine" : "office");
       }
       // 예전 단추 상태가 남아 있으면 바로잡습니다.
       if (state.filter === "handed_off" || state.filter === "noresult") state.filter = "active";
@@ -1507,14 +1564,17 @@
       renderTabs();
       const office = state.tab === "office";
       const cal = state.tab === "cal";
-      el("tiles").hidden = cal;
-      el("groups").hidden = office || cal;
+      const opinion = state.tab === "opinion";
+      el("opinion").hidden = !opinion;
+      el("tiles").hidden = cal || opinion;
+      el("groups").hidden = office || cal || opinion;
       el("office").hidden = !office;
       el("office-note").hidden = !office;
       el("calendar").hidden = !cal;
       el("controls").hidden = cal;
-      el("chips").hidden = cal;
-      if (cal) renderCalendar();
+      el("chips").hidden = cal || opinion;
+      if (opinion) renderOpinion();
+      else if (cal) renderCalendar();
       else if (office) { renderOfficeTiles(); renderOfficeChips(); renderOffice(); }
       else { renderTiles(); renderChips(); renderGroups(); }
       const time = new Date(state.loadedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
@@ -1712,6 +1772,7 @@
       Object.assign(result, withDates({}, state.editDates));
       if (r && (r.result || {}).sms_sent) result.sms_sent = r.result.sms_sent; // 화면에 칸은 없지만 지우지 않습니다
       if (r && (r.result || {}).replied) result.replied = r.result.replied;
+      for (const key of ["bye", "survey", "opinion"]) if (r && (r.result || {})[key]) result[key] = r.result[key];
 
       let action, payload;
       if (!r) {
@@ -2359,7 +2420,7 @@
     el("btn-refresh").addEventListener("click", async () => { await load(false); if (!el("view-app").hidden) toast("새로 불러왔어요"); });
     el("btn-add").addEventListener("click", () => openEdit(null));
     // 찾는 말이 바뀌면 지금 보고 있는 탭의 목록을 다시 그립니다. (전에는 '예약자 관리' 목록만 다시 그려서, 전달완료 탭에서는 찾기가 먹지 않았음)
-    el("search").addEventListener("input", (e) => { state.query = e.target.value; if (state.tab === "office") renderOffice(); else if (state.tab !== "cal") renderGroups(); });
+    el("search").addEventListener("input", (e) => { state.query = e.target.value; if (state.tab === "office") renderOffice(); else if (state.tab === "opinion") renderOpinion(); else if (state.tab !== "cal") renderGroups(); });
     el("form-edit").addEventListener("submit", saveEdit);
     el("btn-cancel").addEventListener("click", () => el("dlg-edit").close());
     el("btn-delete").addEventListener("click", deleteEditing);
@@ -2398,11 +2459,20 @@
       if (Date.now() - p.at > 10 * 60 * 1000) return;
       const r = state.list.find((x) => x.id === p.id);
       if (r && p.next === "part") { openSmsStep(r, p.part, p.total); return; }
+      if (r && p.next === "survey") {
+        if (!confirm(r.name + "님께 설문 문자를 보냈나요?\n[확인]을 누르면 '보냄'으로 적어요.")) return;
+        state.busy = true;
+        try {
+          const data = await api("update", { id: r.id, result: withDates(Object.assign({}, r.result || {}, { survey: state.today }), datesOf(r.result)) });
+          replaceRow(data.reservation); toast(r.name + "님 · 설문 문자 보냄");
+        } catch (err) { toast(err.message); } finally { state.busy = false; }
+        return;
+      }
       if (r && p.next === "bye") {
         if (r.status !== "asked" || !confirm(r.name + "님께 취소 문자를 보냈나요?\n[확인]을 누르면 '취소'로 바꿔요.")) return;
         state.busy = true;
         try {
-          const data = await api("update", { id: r.id, status: "cancelled" });
+          const data = await api("update", { id: r.id, status: "cancelled", result: withDates(Object.assign({}, r.result || {}, { bye: "y" }), datesOf(r.result)) });
           replaceRow(data.reservation);
           toast(r.name + "님 · 취소");
         } catch (err) { toast(err.message); } finally { state.busy = false; }
