@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; connect-src https://xtuanrjjdzstqzoitesb.supabase.co; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; connect-src https://xtuanrjjdzstqzoitesb.supabase.co https://helproomz-web.onrender.com/api/survey; img-src data:; base-uri 'none'; form-action 'none'">
   <title>도와줘룸즈 예약자</title>
   <!--
     도와줘룸즈 예약자 대시보드.
@@ -1177,12 +1177,22 @@
     // 중개사님께 넘어간 뒤 결과가 정해진 분. 중개사님이 결과를 적으면 저절로 이 탭으로 넘어옵니다.
     // 중개사님을 만난 뒤 계약했거나 멈춘 분만 넣습니다. 만나기 전에 멈춘 분(한 달 이내로 바로 넘어간 분 포함)과
     // 취소 문자를 받은 분은 개인정보를 지우는 쪽이라 넣지 않습니다.
-    // 홈페이지에서 설문을 받기 시작하면(SURVEY_OPEN=1) true로 바꿉니다. 그 전에는 문자 앱이 열리지 않습니다.
-    const SURVEY_ON = false;
+    // 홈페이지가 설문을 받고 있을 때만(서버 설정 SURVEY_OPEN=1) 문자 버튼이 열립니다. 확인하지 못하면 잠가 둡니다.
+    let SURVEY_ON = false;
+    let surveyAsked = 0;
+    async function checkSurvey() {
+      if (Date.now() - surveyAsked < 30000) return;
+      surveyAsked = Date.now();
+      let open = false;
+      try { open = (await (await fetch("https://helproomz-web.onrender.com/api/survey")).json()).open === true; } catch { /* 잠근 채로 둡니다 */ }
+      if (open === SURVEY_ON) return;
+      SURVEY_ON = open;
+      if (state.tab === "opinion") renderOpinion();
+    }
     const SURVEY_URL = "https://helproomz-web.onrender.com/survey/?t=";
     const SURVEY_TEXT = {
-      stop: "안녕하세요! 도와줘룸즈 입니다!\n\n방 구하는 과정에서 아쉬웠던 점이 있으셨나요?\n더 나은 룸즈가 될 수 있게 한마디 부탁드려요!\n\n1분 설문: {주소}\n\n참여해주신 분들 중 추첨을 통해\n5천 원 상당 기프티콘을 드려요! 🎁\n\n오늘도 행복한 하루 되세요! 🙂",
-      done: "안녕하세요! 도와줘룸즈 입니다!\n\n새 집 계약을 축하드려요! 🏠\n룸즈와 함께한 과정이 어떠셨는지 들려주세요!\n\n1분 설문: {주소}\n\n참여해주신 분들 중 추첨을 통해\n5천 원 상당 기프티콘을 드려요! 🎁\n\n오늘도 행복한 하루 되세요! 🙂",
+      stop: "안녕하세요! 도와줘룸즈 입니다!\n\n방 구하는 과정에서 아쉬웠던 점이 있으셨나요?\n더 나은 룸즈가 될 수 있게 한마디 부탁드려요!\n\n1분 설문: {주소}\n\n참여해주신 분들 중 추첨을 통해\n5천 원 상당 커피 기프티콘을 드려요! 🎁\n\n오늘도 행복한 하루 되세요! 🙂",
+      done: "안녕하세요! 도와줘룸즈 입니다!\n\n새 집 계약을 축하드려요! 🏠\n룸즈와 함께한 과정이 어떠셨는지 들려주세요!\n\n1분 설문: {주소}\n\n참여해주신 분들 중 추첨을 통해\n5천 원 상당 커피 기프티콘을 드려요! 🎁\n\n오늘도 행복한 하루 되세요! 🙂",
     };
     function opinionKind(r) {
       const res = r.result || {};
@@ -1217,6 +1227,7 @@
         note);
     }
     function renderOpinion() {
+      checkSurvey();
       const rows = state.list.filter((r) => opinionKind(r) && matchesQuery(r)).sort((a, b) => Number(!!(a.result || {}).survey) - Number(!!(b.result || {}).survey) || String(b.outcome_at || b.updated_at).localeCompare(String(a.outcome_at || a.updated_at)));
       el("opinion").replaceChildren(
         h("p", { class: "office-note show", text: "중개사님이 만난 뒤 결과를 적은 분만 여기로 넘어와요. 만나기 전에 멈췄거나 취소 문자를 받은 분은 나오지 않아요." }),
