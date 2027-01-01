@@ -369,6 +369,27 @@
       .tile .lab { text-wrap: balance; }
     }
 
+    /* 의견 탭: 보낼 분 · 받은 답 · 추첨 */
+    .op-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+    .op-seg button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; padding: 10px 4px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+    .op-seg button b { margin-left: 5px; color: var(--accent); } .op-seg button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } .op-seg button.on b { color: inherit; }
+    .op-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; }
+    .op-nums div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; text-align: center; }
+    .op-nums b { display: block; font-size: 21px; } .op-nums span { font-size: 12.5px; color: var(--muted); word-break: keep-all; }
+    .op-box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: grid; gap: 10px; }
+    .op-box h2 { margin: 0; font-size: 16px; } .op-box p { margin: 0; font-size: 13.5px; color: var(--muted); word-break: keep-all; }
+    .op-box .tally { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; } .op-box .tally + .tally { border-top: 1px solid var(--line); padding-top: 8px; }
+    .op-box .go { display: flex; align-items: center; gap: 8px; } .op-box .go input { width: 64px; text-align: center; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+    .op-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+    .op-tables { margin-top: 14px; } .op-tables .op-box { margin: 0; } .group + .op-box { margin-top: 14px; } .ocard .openbar .spacer { flex: 1; }
+    .op-say { margin: 2px 0 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; } .op-say small { color: var(--muted); }
+
+    #dlg-game { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; padding: 10px; background: #14283c; color: #fff; }
+    #dlg-game .in { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 8px; justify-items: center; }
+    #game-canvas { height: 100%; max-width: 100%; object-fit: contain; border-radius: 14px; min-height: 0; } #game-tip { font-size: 13.5px; text-align: center; color: #d5e2ea; margin: 0; }
+    #dlg-game .btn:not(.primary) { background: #fff; color: #14283c; border-color: #fff; }
+    #dlg-game .go { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
     /* SOS 탭: 중도퇴실 신청 */
     .sos-st { border-radius: 999px; padding: 2px 9px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--soft); color: var(--accent); }
     .sos-st.s0 { background: #dc2626; color: #fff; } .sos-st.s3 { background: var(--bg); color: var(--muted); }
@@ -543,6 +564,11 @@
         <a id="bye-open" class="btn danger">💬 취소 문자 열기</a>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="dlg-game" aria-label="루미 뽑기">
+    <div class="in"><canvas id="game-canvas" width="1080" height="1920"></canvas><p id="game-tip"></p>
+      <div class="go"><button id="game-start" class="btn primary" type="button">시작하기</button><button id="game-save" class="btn primary" type="button" hidden>⬇ 영상 저장</button><button id="game-close" class="btn" type="button">닫기</button></div></div>
   </dialog>
 
   <dialog id="dlg-photo" aria-label="방 사진 크게 보기">
@@ -854,6 +880,7 @@
         render();
         show("app");
         loadSos();
+        loadSurvey();
       } catch (err) {
         if (!el("view-app").hidden) toast(err.message);
         else if (first && !el("view-loading").hidden) el("loading-text").textContent = err.message + " 잠시 뒤 새로고침해 주세요.";
@@ -1287,10 +1314,286 @@
         why ? h("div", { class: "line" }, h("span", { class: "w", title: why, text: why })) : null,
         note);
     }
+    // ── 받은 답과 추첨 (대표만). 답은 홈페이지 서버에만 저장돼 있습니다 ──
+    const survey = { items: [], error: "", loaded: false, view: "send", busy: false };
+    const GIFT_TEXT = "안녕하세요! 도와줘룸즈 입니다!\n\n설문에 참여해주셔서 감사해요!\n추첨에 당첨되셔서 커피 기프티콘을 보내드려요! 🎁\n\n오늘도 행복한 하루 되세요! 🙂";
+    async function loadSurvey() {
+      if (!state.me || state.me.role !== "owner") return;
+      try { const data = await api("survey_list"); survey.items = data.items || []; survey.error = ""; survey.loaded = true; }
+      catch (err) { survey.error = err.message; }
+      if (state.tab === "opinion" && !(document.activeElement && el("opinion").contains(document.activeElement) && document.activeElement.tagName === "INPUT")) renderOpinion();
+    }
+    async function surveyDo(action, payload, done) {
+      if (survey.busy) return;
+      survey.busy = true;
+      try { const data = await api(action, payload); toast(done(data)); } catch (err) { toast(err.message); }
+      survey.busy = false;
+      if (document.activeElement) document.activeElement.blur();
+      await loadSurvey();
+    }
+    function surveyWaiting() {
+      const won = new Set(survey.items.filter((i) => i.won).map((i) => i.phone));
+      return new Set(survey.items.filter((i) => i.phone && !i.won && !won.has(i.phone)).map((i) => i.phone)).size;
+    }
+    function surveyKind(i) { return i.kind === "done" ? "계약하신 분" : "계약 안 된 분"; }
+    function surveyAnswers() {
+      const all = survey.items, of = (k) => all.filter((i) => i.kind === k);
+      const avg = (l) => l.length ? (l.reduce((n, i) => n + i.score, 0) / l.length).toFixed(1) + "점" : "-";
+      const tally = (title, list) => {
+        const m = new Map(); for (const x of list) m.set(x, (m.get(x) || 0) + 1);
+        return m.size ? h("div", { class: "op-box" }, h("h2", { text: title }), h("div", null, [...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => h("div", { class: "tally" }, h("span", { text: k }), h("b", { text: n + "명" }))))) : null;
+      };
+      if (!all.length) return [h("div", { class: "empty", text: "아직 받은 답이 없어요." })];
+      return [
+        h("div", { class: "op-nums" }, [["받은 답", all.length + "개"], ["계약하신 분", avg(of("done"))], ["계약 안 된 분", avg(of("stop"))]].map(([k, v]) => h("div", null, h("b", { text: v }), h("span", { text: k })))),
+        h("section", { class: "group" }, h("div", { class: "group-head" }, h("h2", { text: "답 하나씩 보기" }), h("span", { class: "count", text: all.length + "개" })),
+          h("div", { class: "list" }, limited("survey", all, 10, (i) => h("div", { class: "ocard" },
+            h("div", { class: "openbar" }, h("b", { text: surveyKind(i) + " · " + i.score + "점" }), h("span", { class: "hint", text: shortDate(i.at) }), h("span", { class: "spacer" }),
+              h("button", { class: "btn small danger", type: "button", onclick: () => { if (confirm("이 답을 지울까요?\n되돌릴 수 없어요.")) surveyDo("survey_delete", { id: i.id }, () => "지웠어요"); } }, "지우기")),
+            h("div", { class: "line two", text: [(i.picks || []).join(", "), i.again].filter(Boolean).join(" · ") }),
+            i.word ? h("p", { class: "op-say", text: i.word }) : null,
+            i.review ? h("p", { class: "op-say" }, "후기: " + i.review + " ", h("small", { text: i.open ? "(홈페이지에 올려도 돼요)" : "(홈페이지에 올리면 안 돼요)" })) : null)))),
+        h("div", { class: "op-tables" }, tally("계약까지 가지 않은 이유", of("stop").flatMap((i) => i.picks || [])), tally("도움이 된 점", of("done").flatMap((i) => i.picks || [])), tally("다시 이용할 마음", of("stop").map((i) => i.again)), tally("추천하고 싶은 마음", of("done").map((i) => i.again)))];
+    }
+    // ── 루미 뽑기: 추첨 결과를 보여 주는 게임. 세로 영상(1080×1920)으로 저장할 수 있습니다 ──
+    // 당첨자는 서버가 먼저 고르고, 게임은 그 결과를 보여 주기만 합니다. 번호 뒤 네 자리가 나오므로 영상은 공개하지 않습니다(공개 동의를 받지 않음).
+    const game = { raf: 0, rec: null, blob: null, run: null };
+    const GAME_FONT = "Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif";
+    const LUMI_BODY = "M140 14Q184-14 228 14L340 102Q367 125 367 160V272Q367 300 339 300H29Q1 300 1 272V160Q1 125 28 102Z";
+    const LUMI_COLORS = [["#66cfed", "#14283c"], ["#0074de", "#ffffff"], ["#a4fe5e", "#14283c"], ["#ffd84d", "#14283c"], ["#ff9d8a", "#14283c"], ["#c4b0ff", "#14283c"]];
+    function lumiOf(n) { return LUMI_COLORS[(n - 1) % LUMI_COLORS.length]; }
+    function gameScene(players, winners, practice, tails) {
+      tails = tails || {};
+      const W = 1080, H = 1920, CX = 540, CY = 800, R = 375, body = new Path2D(LUMI_BODY);
+      // 너무 많으면 당첨된 루미를 꼭 넣고 60명까지만 그립니다.
+      const shown = players.length > 60 ? winners.concat(players.filter((p) => !winners.includes(p)).slice(0, Math.max(0, 60 - winners.length))) : players.slice();
+      const r = Math.max(36, Math.min(96, Math.sqrt(0.4 * R * R / Math.max(1, shown.length))));
+      const balls = shown.map((n, i) => { const a = i * 2.4, d = (R - r - 10) * Math.sqrt((i + 0.5) / shown.length); return { n: n, x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d, vx: 0, vy: 0, t: 0, w: 0 }; });
+      const speed = Math.max(1, winners.length * 6 / 50); // 많이 뽑아도 1분 안팎
+      const LEN = { shake: 2.6, drop: 1.1, open: 1.1, show: 2.1 };
+      const each = LEN.shake + LEN.drop + LEN.open + LEN.show, intro = 1, outro = 4;
+      const total = intro + winners.length * each / speed + outro;
+      let time = 0, left = 0, bits = [], popped = -1;
+      const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+      function where() {
+        const t = (time - intro) * speed;
+        if (time < intro) return { part: "intro", k: 0, p: time / intro };
+        const k = Math.floor(t / each);
+        if (k >= winners.length) return { part: "end", k: winners.length, p: time - intro - winners.length * each / speed };
+        let s = t - k * each;
+        for (const part of ["shake", "drop", "open", "show"]) { if (s < LEN[part]) return { part: part, k: k, p: s / LEN[part] }; s -= LEN[part]; }
+        return { part: "show", k: k, p: 1 };
+      }
+      function physics(stir) {
+        const dt = 1 / 60;
+        for (const b of balls) {
+          b.vy += 1500 * dt;
+          if (stir) { b.vx += (-(b.y - CY) * 4 + (Math.random() - 0.5) * 13000) * dt; b.vy += ((b.x - CX) * 4 - 900 + (Math.random() - 0.5) * 15000) * dt; }
+          b.vx *= 0.992; b.vy *= 0.992;
+          b.x += b.vx * dt; b.y += b.vy * dt; b.w = b.w * 0.95 + b.vx * 0.00004; b.t = (b.t + b.w) * 0.97;
+        }
+        for (let pass = 0; pass < 3; pass++) {
+          for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+            const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, over = 2 * r - d;
+            if (over <= 0) continue;
+            const nx = dx / d, ny = dy / d, v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+            a.x -= nx * over / 2; a.y -= ny * over / 2; b.x += nx * over / 2; b.y += ny * over / 2;
+            if (v < 0) { const f = -v * 0.8; a.vx -= nx * f; a.vy -= ny * f; b.vx += nx * f; b.vy += ny * f; }
+          }
+          for (const b of balls) {
+            const dx = b.x - CX, dy = b.y - CY, d = Math.hypot(dx, dy) || 1, max = R - r - 8;
+            if (d <= max) continue;
+            const nx = dx / d, ny = dy / d, v = b.vx * nx + b.vy * ny;
+            b.x = CX + nx * max; b.y = CY + ny * max;
+            if (v > 0) { b.vx -= 1.6 * v * nx; b.vy -= 1.6 * v * ny; }
+          }
+        }
+        for (const c of bits) { c.vy += 900 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.w * dt; }
+        bits = bits.filter((c) => c.y < H + 40);
+      }
+      function step(dt) {
+        left += Math.min(dt, 0.1); time = Math.min(total, time + Math.min(dt, 0.1));
+        const at = where();
+        if (at.part !== "intro" && at.part !== "shake" && at.k < winners.length) { const i = balls.findIndex((b) => b.n === winners[at.k]); if (i >= 0) balls.splice(i, 1); }
+        if ((at.part === "show" || at.part === "end") && popped !== at.k) {
+          popped = at.k;
+          for (let i = 0; i < 130; i++) bits.push({ x: 540, y: 820, vx: (Math.random() - 0.5) * 1500, vy: -300 - Math.random() * 1100, a: Math.random() * 6, w: (Math.random() - 0.5) * 12, c: LUMI_COLORS[i % 6][0], s: 14 + Math.random() * 16 });
+        }
+        while (left >= 1 / 60) { physics(at.part === "shake"); left -= 1 / 60; }
+      }
+      function text(g, str, x, y, size, color, weight) { g.font = (weight || 800) + " " + size + "px " + GAME_FONT; g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(str, x, y); }
+      function lumi(g, n, x, y, size, turn, happy, label) {
+        const c = lumiOf(n), s = size / 184;
+        g.save(); g.translate(x, y); g.rotate(turn || 0); g.scale(s, s); g.translate(-184, -150);
+        g.fillStyle = c[0]; g.fill(body);
+        if (happy) { g.strokeStyle = c[1]; g.lineWidth = 15; g.lineCap = "round"; for (const ex of [132, 236]) { g.beginPath(); g.arc(ex, 148, 30, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); } }
+        else for (const ex of [140, 228]) { g.fillStyle = "#fff"; g.beginPath(); g.ellipse(ex, 128, 41, 46, 0, 0, 7); g.fill(); g.fillStyle = "#14283c"; g.beginPath(); g.ellipse(ex + (ex < 184 ? 9 : -5), 131, 18, 26, 0, 0, 7); g.fill(); }
+        if (label !== false) text(g, tails[n] || String(n), 184, 234, 104, c[1], 900);
+        g.restore();
+      }
+      function round(g, x, y, w, h, q) { g.beginPath(); g.roundRect(x, y, w, h, q); g.fill(); }
+      function draw(g) {
+        const at = where();
+        const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#d8f5fe"); bg.addColorStop(1, "#fff4c7");
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        text(g, "도와줘룸즈", 540, 262, 44, "#0074de");
+        text(g, "커피 기프티콘 추첨", 540, 336, 82, "#14283c", 900);
+        // 기계 몸통
+        const jolt = at.part === "shake" ? Math.sin(time * 42) * 7 : 0;
+        g.save(); g.translate(jolt, 0);
+        g.fillStyle = "#0060ba"; round(g, 250, 1440, 110, 60, 18); round(g, 720, 1440, 110, 60, 18);
+        g.fillStyle = "#0074de"; round(g, 190, 1110, 700, 350, 60);
+        g.fillStyle = "#66cfed"; round(g, 190, 1110, 700, 54, 27);
+        g.save(); g.translate(355, 1298); g.rotate(at.part === "shake" ? time * 7 : 0); g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 74, 0, 7); g.fill(); g.fillStyle = "#ffd84d"; round(g, -62, -17, 124, 34, 17); g.restore();
+        g.fillStyle = "#14283c"; round(g, 540, 1218, 270, 166, 40);
+        text(g, "참가한 루미 " + players.length + "명", 540, 1424, 34, "#fff");
+        g.fillStyle = "rgba(255,255,255,.72)"; g.beginPath(); g.arc(CX, CY, R, 0, 7); g.fill();
+        g.save(); g.beginPath(); g.arc(CX, CY, R, 0, 7); g.clip();
+        for (const b of balls) lumi(g, b.n, b.x, b.y, r * 0.84, b.t, false);
+        g.restore();
+        g.strokeStyle = "#fff"; g.lineWidth = 20; g.beginPath(); g.arc(CX, CY, R, 0, 7); g.stroke();
+        g.strokeStyle = "rgba(0,116,222,.28)"; g.lineWidth = 5; g.beginPath(); g.arc(CX, CY, R + 11, 0, 7); g.stroke();
+        g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 22; g.lineCap = "round"; g.beginPath(); g.arc(CX, CY, R - 45, Math.PI * 1.1, Math.PI * 1.32); g.stroke();
+        g.restore();
+        const capsule = (x, y, s, turn, gap) => {
+          const c = lumiOf(winners[at.k])[0];
+          g.save(); g.translate(x, y); g.rotate(turn); g.scale(s, s);
+          g.fillStyle = "#fff"; g.beginPath(); g.arc(0, gap, 100, 0, Math.PI); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(0, -gap, 100, Math.PI, 0); g.fill();
+          g.strokeStyle = "#14283c"; g.lineWidth = 7; if (!gap) { g.beginPath(); g.arc(0, 0, 100, 0, 7); g.moveTo(-100, 0); g.lineTo(100, 0); g.stroke(); text(g, "?", 0, 46, 74, "#14283c", 900); }
+          g.restore();
+        };
+        if (at.part === "intro" || at.part === "shake") text(g, at.part === "intro" ? "누가 뽑힐까요?" : winners.length > 1 ? (at.k + 1) + "번째 루미를 뽑는 중" : "두근두근", 540, 1560, 58, "#14283c");
+        if (at.part === "drop") { const p = at.p, y = p < 0.55 ? 1310 + 190 * (p / 0.55) ** 2 : 1500 - Math.abs(Math.sin((p - 0.55) / 0.45 * Math.PI)) * 60; capsule(675, y, 0.72, p * 5, 0); }
+        if (at.part === "open") { const e = ease(at.p * 2); g.fillStyle = "rgba(20,40,60," + 0.55 * e + ")"; g.fillRect(0, 0, W, H); capsule(675 - 135 * e, 1500 - 620 * e, 0.72 + 1.5 * e, at.p > 0.5 ? Math.sin(at.p * 60) * 0.13 : 0, 0); }
+        if (at.part === "show") {
+          const e = ease(at.p * 4), big = 1 + Math.sin(Math.min(1, at.p * 4) * Math.PI) * 0.16;
+          g.fillStyle = "rgba(20,40,60," + (0.55 + 0.33 * e) + ")"; g.fillRect(0, 0, W, H);
+          g.save(); g.translate(540, 860); g.rotate(time * 0.35); g.fillStyle = "rgba(255,244,199,.16)"; for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(-95, -900); g.lineTo(95, -900); g.fill(); } g.restore();
+          lumi(g, winners[at.k], 540, 860 - Math.abs(Math.sin(at.p * 9)) * 34, 290 * e * big, Math.sin(time * 7) * 0.05, true, false);
+          const tail = tails[winners[at.k]];
+          text(g, "축하해요!", 540, 480, 120 * e, "#ffd84d", 900);
+          text(g, "뒷번호", 540, 1235, 60 * e, "#fff", 800); text(g, tail || "", 540, 1350, 150 * e, "#ffd84d", 900); text(g, "당첨!", 540, 1465, 74 * e, "#fff", 900);
+        }
+        if (at.part === "end") {
+          const e = ease(at.p * 2), n = winners.length, cols = n === 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4, rows = Math.ceil(n / cols), cell = Math.min(800 / cols, 760 / rows), size = cell * 0.34;
+          g.fillStyle = "rgba(216,245,254," + e + ")"; g.fillRect(0, 0, W, H); g.globalAlpha = e;
+          text(g, "당첨을 축하해요!", 540, 400, 104, "#14283c", 900); text(g, n + "명의 루미가 커피를 받아요 ☕", 540, 505, 50, "#54687a", 700);
+          winners.forEach((w, i) => { const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols); const x = 540 + (i % cols - (inRow - 1) / 2) * cell, y = 960 + (row - (rows - 1) / 2) * cell; lumi(g, w, x, y - Math.abs(Math.sin(time * 4 + i)) * size * 0.12, size, 0, true, false); if (tails[w]) text(g, tails[w], x, y + size * 1.14, Math.min(84, cell * 0.24), "#0074de", 900); });
+          text(g, "당첨된 분께 문자로 알려드려요", 540, 1440, 54, "#0074de"); text(g, "도와줘룸즈", 540, 1525, 46, "#14283c"); g.globalAlpha = 1;
+        }
+        g.fillStyle = "#14283c"; round(g, practice ? 470 : 385, 150, practice ? 140 : 310, 52, 26); text(g, practice ? "연습" : "공개하지 않는 영상", 540, 177, 32, "#fff");
+        for (const c of bits) { g.save(); g.translate(c.x, c.y); g.rotate(c.a); g.fillStyle = c.c; g.fillRect(-c.s / 2, -c.s / 4, c.s, c.s / 2); g.restore(); }
+      }
+      return { step: step, draw: draw, total: total, done: () => time >= total, where: where, balls: balls };
+    }
+    function gameStop() {
+      cancelAnimationFrame(game.raf); game.run = null;
+      if (game.rec && game.rec.state !== "inactive") { game.rec.onstop = null; game.rec.stop(); }
+      if (game.rec) game.rec.stream.getTracks().forEach((t) => t.stop());
+      game.rec = null;
+    }
+    function gamePlay(players, winners, practice, tails) {
+      gameStop(); game.blob = null;
+      const canvas = el("game-canvas"), g = canvas.getContext("2d"), scene = gameScene(players, winners, practice, tails);
+      const buttons = (on) => { el("game-start").hidden = !on; el("game-start").textContent = "다시 보기"; el("game-save").hidden = !on || !game.blob; el("game-tip").textContent = !on ? "영상을 함께 담고 있어요" : game.blob ? practice ? "연습 영상이에요. 번호는 모두 가짜예요" : "뒷번호가 나오니 인스타그램 등에 올리지 마세요" : "이 기기에서는 영상 저장이 안 돼요. 화면 녹화로 담아주세요"; };
+      const type = window.MediaRecorder && canvas.captureStream ? ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1.42E028", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) : "";
+      buttons(false); scene.draw(g);
+      if (type) {
+        try {
+          const parts = [], rec = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 8000000 });
+          rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+          rec.onstop = () => { rec.stream.getTracks().forEach((t) => t.stop()); if (parts.length) game.blob = new Blob(parts, { type: "video/mp4" }); buttons(true); };
+          rec.onerror = () => { buttons(true); };
+          game.rec = rec; rec.start(1000);
+        } catch (err) { game.rec = null; }
+      } else if (!type) el("game-tip").textContent = "휴대폰의 화면 녹화로 담아주세요";
+      game.run = { players: players, winners: winners, practice: practice, scene: scene };
+      let last = performance.now();
+      const tick = (now) => {
+        scene.step((now - last) / 1000); last = now; scene.draw(g);
+        if (!scene.done()) { game.raf = requestAnimationFrame(tick); return; }
+        if (game.rec && game.rec.state !== "inactive") game.rec.stop(); else buttons(true);
+      };
+      game.raf = requestAnimationFrame(tick);
+    }
+    // 참가 번호: 추첨에 참여한 순서. 같은 번호로 여러 번 답해도 하나입니다.
+    function surveyNumbers() {
+      const m = new Map();
+      for (const i of survey.items.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)))) if (i.phone && !m.has(i.phone)) m.set(i.phone, m.size + 1);
+      return m;
+    }
+    function openGame(mode, count) {
+      const canvas = el("game-canvas"), numbers = surveyNumbers(), won = survey.items.filter((i) => i.won && i.phone);
+      const waiting = [...numbers.keys()].filter((p) => !won.some((w) => w.phone === p));
+      const tailsOf = (phones) => Object.fromEntries(phones.map((p) => [numbers.get(p), p.replace(/\D/g, "").slice(-4)]));
+      const fakeTails = Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i + 1, String((i + 1) * 101).padStart(4, "0")]));
+      let play;
+      if (mode === "practice") play = async () => { const all = Array.from({ length: 15 }, (_, i) => i + 1), pick = all.slice(); const w = []; while (w.length < 3) w.push(pick.splice(Math.floor(Math.random() * pick.length), 1)[0]); return [all, w, true, fakeTails]; };
+      else if (mode === "again") {
+        const latest = won.map((i) => i.won).sort().pop(), w = won.filter((i) => i.won === latest).map((i) => i.phone);
+        play = async () => [waiting.concat(w).map((p) => numbers.get(p)).sort((a, b) => a - b), w.map((p) => numbers.get(p)), false, tailsOf([...numbers.keys()])];
+      } else play = async () => {
+        if (!confirm(waiting.length + "명 가운데 " + Math.min(count, waiting.length) + "명을 뽑을까요?\n시작하면 당첨자가 정해져요.")) return null;
+        const data = await api("survey_draw", { count: count });
+        loadSurvey();
+        return [waiting.map((p) => numbers.get(p)), data.winners.map((p) => numbers.get(p)).filter(Boolean), false, tailsOf([...numbers.keys()])];
+      };
+      const first = mode === "practice" ? 15 : mode === "again" ? 0 : waiting.length;
+      const idle = first ? Array.from({ length: first }, (_, i) => mode === "practice" ? i + 1 : numbers.get(waiting[i])) : [];
+      gameStop(); game.blob = null; let ready = null, busy = false;
+      const preview = gameScene(idle, [], mode === "practice", mode === "practice" ? fakeTails : tailsOf([...numbers.keys()]));
+      for (let i = 0; i < 90 && idle.length; i++) preview.balls.length && preview.step(0.001);
+      preview.draw(canvas.getContext("2d"));
+      el("game-start").hidden = false; el("game-start").textContent = "시작하기"; el("game-save").hidden = true;
+      el("game-tip").textContent = mode === "practice" ? "연습이에요. 실제 추첨에는 영향이 없어요" : mode === "again" ? "이미 뽑은 결과를 다시 보여줘요" : "시작하면 당첨자가 정해지고 영상도 함께 담겨요";
+      el("game-start").onclick = async () => {
+        if (busy) return; busy = true;
+        try { ready = ready && mode !== "practice" ? ready : await play(); if (ready && ready[1].length) gamePlay(ready[0], ready[1], ready[2], ready[3]); }
+        catch (err) { toast(err.message); loadSurvey(); } finally { busy = false; }
+      };
+      el("game-save").onclick = () => {
+        if (!game.blob) return;
+        const url = URL.createObjectURL(game.blob), a = h("a", { href: url, download: "룸즈_기프티콘추첨_" + state.today + (mode === "practice" ? "_연습" : "") + ".mp4" });
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      };
+      el("dlg-game").showModal();
+      if (mode === "again") el("game-start").click();
+    }
+    function surveyDraw() {
+      const waiting = surveyWaiting(), winners = survey.items.filter((i) => i.won && i.phone);
+      const mark = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+      const count = h("input", { type: "number", min: "1", max: "20", value: String(Math.max(1, Math.min(3, waiting))), inputmode: "numeric", "aria-label": "뽑을 사람 수" });
+      return [
+        h("div", { class: "op-box" }, h("h2", { text: "🎁 커피 기프티콘 추첨" }), h("p", { text: waiting ? "추첨을 기다리는 분이 " + waiting + "명 있어요. 만족도와 상관없이 고르게 뽑고, 한 번 당첨된 번호는 다시 뽑지 않아요." : "추첨을 기다리는 분이 아직 없어요." }),
+          waiting ? h("div", { class: "go" }, count, h("span", { text: "명" }), h("button", { class: "btn", type: "button", onclick: () => {
+            const n = Number(count.value);
+            if (!Number.isInteger(n) || n < 1 || n > 20) { toast("1~20명 사이로 적어주세요"); return; }
+            if (confirm(waiting + "명 가운데 " + Math.min(n, waiting) + "명을 뽑을까요?")) surveyDo("survey_draw", { count: n }, (d) => d.winners.length + "명을 뽑았어요");
+          } }, "바로 뽑기"), h("button", { class: "btn primary", type: "button", onclick: () => {
+            const n = Number(count.value);
+            if (!Number.isInteger(n) || n < 1 || n > 20) { toast("1~20명 사이로 적어주세요"); return; }
+            openGame("real", n);
+          } }, "🎮 게임으로 뽑기")) : null,
+          h("div", { class: "go" }, h("button", { class: "btn small", type: "button", onclick: () => openGame("practice") }, "게임 연습하기"), winners.length ? h("button", { class: "btn small", type: "button", onclick: () => openGame("again") }, "🎬 지난 추첨 다시 보기") : null)),
+        winners.length ? h("section", { class: "group" }, h("div", { class: "group-head" }, h("h2", { text: "당첨된 분" }), h("span", { class: "count", text: winners.length + "명" })),
+          h("div", { class: "list" }, winners.map((i) => { const d = i.phone.replace(/\D/g, ""); return h("div", { class: "ocard" }, h("div", { class: "openbar" }, telNode({ name: "당첨된 분", phone: d }), h("span", { class: "hint", text: shortDate(i.won) + " 당첨" }), h("span", { class: "spacer" }), h("a", { class: "btn small sms-now", href: "sms:" + d + mark + "body=" + encodeURIComponent(GIFT_TEXT) }, "💬 문자"))); }))) : null,
+        survey.items.some((i) => i.phone) ? h("div", { class: "op-box" }, h("h2", { text: "번호 지우기" }), h("p", { text: "기프티콘을 모두 보낸 뒤 눌러주세요. 추첨을 기다리는 분의 번호도 함께 지워져요. 답은 그대로 남아요." }),
+          h("div", { class: "go" }, h("button", { class: "btn danger", type: "button", onclick: () => { if (confirm("추첨에 참여한 분의 번호를 모두 지울까요?\n" + (surveyWaiting() ? "아직 추첨을 기다리는 " + surveyWaiting() + "명의 번호도 지워져요.\n" : "") + "되돌릴 수 없어요.")) surveyDo("survey_clear", {}, () => "번호를 모두 지웠어요"); } }, "번호 모두 지우기"))) : null];
+    }
+    function opinionSeg() {
+      const send = state.list.filter((r) => opinionKind(r) && !(r.result || {}).survey).length;
+      return h("nav", { class: "op-seg", "aria-label": "의견 나눠 보기" }, [["send", "보낼 분", send], ["answers", "받은 답", survey.items.length], ["draw", "추첨", surveyWaiting()]].map(([k, t, n]) => h("button", { type: "button", class: survey.view === k ? "on" : "", "aria-pressed": String(survey.view === k), onclick: () => { survey.view = k; render(); } }, t, h("b", { text: String(n) }))));
+    }
     function renderOpinion() {
       checkSurvey();
+      if (survey.view !== "send") {
+        el("opinion").replaceChildren(opinionSeg(), ...(survey.error ? [h("div", { class: "empty" }, "설문 답을 불러오지 못했어요. ", h("button", { class: "btn small", type: "button", onclick: loadSurvey }, "다시 불러오기"))]
+          : !survey.loaded ? [h("div", { class: "empty", text: "불러오는 중이에요." })] : survey.view === "draw" ? surveyDraw() : surveyAnswers()).filter(Boolean));
+        return;
+      }
       const rows = state.list.filter((r) => opinionKind(r) && matchesQuery(r)).sort((a, b) => Number(!!(a.result || {}).survey) - Number(!!(b.result || {}).survey) || String(b.outcome_at || b.updated_at).localeCompare(String(a.outcome_at || a.updated_at)));
       el("opinion").replaceChildren(
+        opinionSeg(),
         h("p", { class: "office-note show", text: "중개사님이 만난 뒤 결과를 적은 분만 여기로 넘어와요. 만나기 전에 멈췄거나 취소 문자를 받은 분은 나오지 않아요." }),
         ...(rows.length ? OPINION_GROUPS.map(([key, label, sub]) => {
           const list = rows.filter((r) => opinionKind(r) === key);
@@ -1789,7 +2092,7 @@
       el("office").hidden = !office;
       el("office-note").hidden = !office;
       el("calendar").hidden = !cal;
-      el("controls").hidden = cal;
+      el("controls").hidden = cal || (opinion && survey.view !== "send");
       el("chips").hidden = cal || opinion || inSos;
       if (opinion) renderOpinion();
       else if (inSos) renderSos();
@@ -2637,6 +2940,8 @@
       try { await navigator.clipboard.writeText(text); toast("요약을 복사했어요"); }
       catch (e) { prompt("아래 내용을 복사하세요", text); }
     });
+    el("game-close").addEventListener("click", () => el("dlg-game").close());
+    el("dlg-game").addEventListener("close", gameStop);
     el("btn-refresh").addEventListener("click", async () => { await load(false); if (!el("view-app").hidden) toast("새로 불러왔어요"); });
     el("btn-add").addEventListener("click", () => openEdit(null));
     // 찾는 말이 바뀌면 지금 보고 있는 탭의 목록을 다시 그립니다. (전에는 '예약자 관리' 목록만 다시 그려서, 전달완료 탭에서는 찾기가 먹지 않았음)
@@ -2668,7 +2973,7 @@
     // 화면으로 돌아왔을 때와 1분마다, 창을 열어 두지 않았으면 새로 불러옵니다.
     function refreshIfIdle() {
       if (document.hidden || el("view-app").hidden || state.busy) return;
-      if (el("dlg-photo").open || el("dlg-bye").open || el("dlg-edit").open || el("dlg-members").open || el("dlg-import").open) return;
+      if (el("dlg-game").open || el("dlg-photo").open || el("dlg-bye").open || el("dlg-edit").open || el("dlg-members").open || el("dlg-import").open) return;
       if (Date.now() - state.loadedAt > 30000) load(false);
     }
     // 문자 버튼을 눌러 문자 앱에 다녀온 뒤 화면으로 돌아오면, 보냈는지 물어 '문자 보냄'으로 바꿉니다.
