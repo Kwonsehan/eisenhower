@@ -369,8 +369,38 @@
       .tile .lab { text-wrap: balance; }
     }
 
+    /* SOS 탭: 중도퇴실 신청 */
+    .sos-st { border-radius: 999px; padding: 2px 9px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--soft); color: var(--accent); }
+    .sos-st.s0 { background: #dc2626; color: #fff; } .sos-st.s3 { background: var(--bg); color: var(--muted); }
+    .ocard .line.two { display: block; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; } .ocard .line b { color: var(--text); }
+    .sos-more { display: grid; gap: 12px; margin-top: 6px; }
+    .sos-more dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; font-size: 14px; }
+    .sos-more dt { color: var(--muted); } .sos-more dd { margin: 0; overflow-wrap: anywhere; word-break: keep-all; }
+    .sos-steps { display: flex; gap: 5px; } .sos-steps button { flex: 1 1 auto; }
+    .sos-steps button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; padding: 9px 7px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .sos-steps button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .sos-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+    .sos-pics button { border: 0; padding: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 1; background: var(--bg); color: var(--muted); font-size: 12px; }
+    .sos-pics img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .sos-pc { display: none; }
+    .sos-warn { margin: 0; padding: 8px 11px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 13.5px; font-weight: 700; }
+    @media (min-width: 761px) {
+      .sos-more.cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+      .sos-more.cols > .sos-steps, .sos-more.cols > .sos-warn { grid-column: 1 / -1; }
+      .sos-side { display: grid; gap: 12px; align-content: start; }
+      .sos-pc { display: flex; gap: 8px; align-items: center; } .sos-pc h3 { margin: 0; font-size: 15px; flex: 1; }
+      .sos-more .sos-pics { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+      .sos-more dl { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+    }
+    .sos-more dl .cp { display: none; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 3px 9px; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+    @media (min-width: 761px) { .sos-more dl .cp { display: block; } }
+    @media (max-width: 760px) { .sos-side { display: contents; } .sos-more dl .only-pc { display: none; } }
+    .sos-more textarea { width: 100%; min-height: 66px; }
+    #dlg-photo { max-width: min(94vw, 900px); padding: 10px; } #dlg-photo img { display: block; max-width: 100%; max-height: 76vh; margin: 0 auto 10px; border-radius: 10px; } #dlg-photo .bar { display: flex; align-items: center; justify-content: center; gap: 10px; }
+
     /* 좁은 휴대폰(갤럭시 등)에서 한 줄이 넘치지 않게 */
     @media (max-width: 385px) {
+      .tabs button { padding: 9px 3px; font-size: 13px; } .tabs button b { margin-left: 2px; padding: 1px 4px; }
       .row { gap: 6px 5px; padding: 11px 10px; }
       .row .tel { font-size: 13px; padding: 7px; } .row .btn.small { font-size: 12.5px; padding: 5px 7px; } .row .sent { font-size: 12px; padding: 4px 7px; }
     }
@@ -427,6 +457,7 @@
     <nav id="chips" class="chips" aria-label="상태로 걸러 보기"></nav>
     <main id="groups"></main>
     <main id="office" hidden></main>
+    <main id="sos" hidden></main>
     <main id="opinion" hidden></main>
     <main id="calendar" hidden>
       <p class="office-note">배정자별 상담 일정이에요. 같은 날 같은 시간이라도 배정자가 다르면 함께 잡을 수 있어요. 날짜를 누르면 그날 상담이 아래에 나와요.</p>
@@ -512,6 +543,11 @@
         <a id="bye-open" class="btn danger">💬 취소 문자 열기</a>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="dlg-photo" aria-label="방 사진 크게 보기">
+    <img id="photo-img" alt="방 사진">
+    <div class="bar"><button id="photo-prev" class="btn" type="button">이전</button><span id="photo-no" class="hint"></span><button id="photo-next" class="btn" type="button">다음</button><button id="photo-save" class="btn sos-pc" type="button">⬇ 받기</button><button class="btn" type="button" onclick="this.closest('dialog').close()">닫기</button></div>
   </dialog>
 
   <dialog id="dlg-sms">
@@ -817,6 +853,7 @@
         state.loadedAt = Date.now();
         render();
         show("app");
+        loadSos();
       } catch (err) {
         if (!el("view-app").hidden) toast(err.message);
         else if (first && !el("view-loading").hidden) el("loading-text").textContent = err.message + " 잠시 뒤 새로고침해 주세요.";
@@ -1261,6 +1298,141 @@
         }) : [h("div", { class: "empty", text: searching() ? "찾는 사람이 없어요." : "아직 의견을 들을 분이 없어요." })]));
     }
 
+    // ── 중도퇴실 SOS: 홈페이지로 들어온 신청. 중개사님이 보고 직접 연락합니다 ──
+    const SOS_STEPS = ["새 신청", "연락함", "방 알리는 중", "끝남"];
+    const SOS_TEXT = "안녕하세요! 도와줘룸즈 입니다!\n\n중도퇴실 SOS 신청 잘 받았어요! 🛟\n보내주신 방 정보를 확인하고\n새 세입자분을 찾는 일을 도와드릴게요!\n\n방을 보러 갈 수 있는 요일과 시간을\n답장으로 알려주세요! 🙂";
+    const sos = { items: [], error: "", loaded: false, open: null, drafts: {}, photos: {}, busy: false };
+    async function loadSos() {
+      try { const data = await api("sos_list"); sos.items = data.items || []; sos.error = ""; sos.loaded = true; }
+      catch (err) { sos.error = err.message; }
+      if (!state.me) return;
+      renderTabs();
+      // 메모를 적는 중이면 그리던 화면을 건드리지 않습니다.
+      if (state.tab === "sos" && !(document.activeElement && el("sos").contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA")) renderSos();
+    }
+    async function saveSos(x, patch, done) {
+      if (sos.busy) return;
+      sos.busy = true;
+      try {
+        const data = await api("sos_save", Object.assign({ id: x.id, lastAt: x.lastAt, status: x.status, note: x.note }, patch));
+        Object.assign(x, data.item);
+        if ("note" in patch) delete sos.drafts[x.id];
+        toast(done); renderTabs(); renderSos();
+      } catch (err) { toast(err.message); } finally { sos.busy = false; }
+    }
+    async function sosPhoto(x, n) {
+      const key = x.id + "/" + n;
+      if (!sos.photos[key]) sos.photos[key] = api("sos_photo", { id: x.id, n: n }).then((d) => d.src).catch((err) => { delete sos.photos[key]; throw err; });
+      return sos.photos[key];
+    }
+    async function openPhoto(x, n) {
+      try {
+        el("photo-img").src = await sosPhoto(x, n);
+        el("photo-no").textContent = n + " / " + x.photos;
+        el("photo-prev").disabled = n <= 1; el("photo-next").disabled = n >= x.photos;
+        el("photo-prev").onclick = () => openPhoto(x, n - 1); el("photo-next").onclick = () => openPhoto(x, n + 1);
+        el("photo-save").onclick = () => savePhotos(x, [n]);
+        if (!el("dlg-photo").open) el("dlg-photo").showModal();
+      } catch (err) { toast(err.message); }
+    }
+    // 다른 중개사무소에 보이는 동네 이름만 꺼냅니다. 신청서에서 "동네, 조건, 사진만 보인다"고 약속했습니다.
+    function sosTown(x) {
+      const a = String(x.address || ""), gu = /(유성구|대덕구|서구|중구|동구)/.exec(a), dong = /(?:^|\s)([가-힣]+\d?동)(?=[\s,(\d]|$)/.exec(a.replace(/(유성구|대덕구|서구|중구|동구)/, " "));
+      return [gu && gu[1], dong && dong[1]].filter(Boolean).join(" ");
+    }
+    const noPhone = (v) => String(v || "").replace(/01[016789][\s.-]*\d{3,4}[\s.-]*\d{4}/g, "(번호 뺌)");
+    function sosListing(x) {
+      return [["동네", sosTown(x)], ["방 크기", x.kind], ["보증금", x.deposit], ["월세", x.rent], ["관리비", x.fee], ["입주 가능", sosDate(x.moveOut) + "부터"], ["장점", (x.good || []).join(", ")], ["참고", noPhone(x.memo)]].filter(([, v]) => v).map(([k, v]) => k + ": " + v).join("\n");
+    }
+    async function copyText(text, done) {
+      try { await navigator.clipboard.writeText(text); toast(done); } catch (err) { prompt("아래 내용을 복사하세요", text); }
+    }
+    // 저장된 사진(webp)은 못 올리는 곳이 있어 JPG로 바꿔 내려받습니다. 파일 이름에는 신청자 이름을 넣지 않습니다.
+    async function savePhotos(x, list) {
+      if (sos.saving) return;
+      sos.saving = true;
+      try {
+        toast("사진을 받는 중이에요");
+        for (const n of list) {
+          const img = new Image();
+          img.src = await sosPhoto(x, n); await img.decode();
+          const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+          const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+          const url = URL.createObjectURL(await new Promise((ok, no) => c.toBlob((b) => b ? ok(b) : no(new Error("사진을 바꾸지 못했어요")), "image/jpeg", 0.92)));
+          const a = h("a", { href: url, download: "SOS_" + (sosTown(x).replace(/\s/g, "") || "방") + "_" + sosDate(x.moveOut).replace(/\s/g, "") + "_" + n + ".jpg" });
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 20000);
+          await new Promise((ok) => setTimeout(ok, 350));
+        }
+        toast("사진 " + list.length + "장을 받았어요");
+      } catch (err) { toast("사진을 받지 못했어요. 다시 눌러주세요"); } finally { sos.saving = false; }
+    }
+    function sosLeft(x) {
+      const d = Math.round((Date.parse(x.moveOut) - Date.parse(state.today)) / 86400000);
+      return isNaN(d) ? "" : d > 0 ? "D-" + d : d === 0 ? "오늘" : "지남";
+    }
+    function sosDate(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ""); return m ? (m[1] === state.today.slice(0, 4) ? "" : m[1] + "년 ") + Number(m[2]) + "월 " + Number(m[3]) + "일" : "적지 않음"; }
+    function sosCard(x) {
+      if (x.broken) return h("div", { class: "ocard" }, h("div", { class: "line", text: "읽지 못한 신청이 하나 있어요." }));
+      const editable = canEdit(), isOpen = sos.open === x.id, isNew = x.status === SOS_STEPS[0], over = x.status === SOS_STEPS[3];
+      const mark = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+      const digits = String(x.phone || "").replace(/\D/g, "");
+      const toggle = () => { sos.open = isOpen ? null : x.id; renderSos(); };
+      let more = null;
+      if (isOpen) {
+        // 네 번째 값이 있으면 PC에서만 보입니다(휴대폰에서는 위쪽 요약에 이미 있음).
+        const info = [["주소", x.address, 1], ["동네", sosTown(x) || "주소에서 찾지 못했어요", 1], ["방 크기", x.kind, 1], ["보증금", x.deposit, 1], ["월세", x.rent, 1], ["나갈 날", sosDate(x.moveOut), 1], ["관리비", x.fee || "적지 않음"], ["상황", x.situation], ["계약 만기", sosDate(x.leaseEnd)], ["집주인", x.landlord], ["장점", (x.good || []).join(", ") || "적지 않음"], ["알릴 점", x.memo || "적지 않음"]];
+        const note = h("textarea", { maxlength: "1000", placeholder: "연락한 내용이나 다음에 할 일", "aria-label": "상담 메모" });
+        note.value = x.id in sos.drafts ? sos.drafts[x.id] : x.note || "";
+        note.disabled = !editable;
+        note.addEventListener("input", () => { sos.drafts[x.id] = note.value; });
+        const wait = !/된다고/.test(x.landlord || "");
+        more = h("div", { class: "sos-more cols" },
+          editable ? h("div", { class: "sos-steps", role: "group", "aria-label": "진행 단계" }, SOS_STEPS.map((s) => h("button", { type: "button", class: s === x.status ? "on" : "", "aria-pressed": String(s === x.status), onclick: () => { if (s !== x.status) saveSos(x, { status: s }, "'" + s + "'(으)로 바꿨어요"); } }, s))) : null,
+          wait && !over ? h("p", { class: "sos-warn", text: "집주인 답을 아직 기다리고 있어요. 동의한 걸 확인한 뒤에 방을 올려주세요." }) : null,
+          h("div", { class: "sos-side" },
+          x.photos ? h("div", { class: "sos-pc" }, h("h3", { text: "방 사진 " + x.photos + "장" }), h("button", { class: "btn small", type: "button", onclick: () => savePhotos(x, Array.from({ length: x.photos }, (_, i) => i + 1)) }, "⬇ 사진 모두 받기")) : null,
+          x.photos ? h("div", { class: "sos-pics" }, Array.from({ length: x.photos }, (_, i) => {
+            const b = h("button", { type: "button", "aria-label": "방 사진 " + (i + 1) + " 크게 보기", onclick: () => openPhoto(x, i + 1) }, "불러오는 중");
+            sosPhoto(x, i + 1).then((src) => b.replaceChildren(h("img", { src: src, alt: "" })), () => { b.textContent = "다시 보기"; });
+            return b;
+          })) : h("div", { class: "line", text: "올린 사진이 없어요." }),
+          note,
+          editable ? h("div", { class: "openbar" }, h("button", { class: "btn small primary", type: "button", onclick: () => saveSos(x, { note: note.value.trim() }, "메모를 저장했어요") }, "메모 저장"), h("span", { class: "spacer" }),
+            state.me.role === "owner" ? h("button", { class: "btn small danger", type: "button", onclick: async () => {
+              if (!confirm(x.name + "님의 신청과 사진을 완전히 지울까요?\n되살릴 수 없어요.")) return;
+              try { await api("sos_delete", { id: x.id }); sos.items = sos.items.filter((i) => i.id !== x.id); sos.open = null; toast("지웠어요"); renderTabs(); renderSos(); } catch (err) { toast(err.message); }
+            } }, "신청 지우기") : null) : null),
+          h("div", { class: "sos-side" },
+            h("div", { class: "sos-pc" }, h("h3", { text: "방 정보" }), h("button", { class: "btn small", type: "button", title: "동네와 조건만 복사해요. 이름, 번호, 자세한 주소는 빠져요", onclick: () => copyText(sosListing(x), "동네와 조건만 복사했어요") }, "📋 올릴 내용 복사")),
+            h("dl", null, info.flatMap(([k, v, pc]) => { const c = pc ? "only-pc" : ""; return [h("dt", { class: c, text: k }), h("dd", { class: c, text: v }), h("button", { class: "cp", type: "button", "aria-label": k + " 복사", onclick: () => copyText(v, k + " 복사했어요") }, "복사")]; }))));
+      }
+      const left = over ? "" : sosLeft(x);
+      return h("div", { class: "ocard" + (isOpen ? " open" : "") },
+        h("div", { class: "head" },
+          h("div", { class: "who1" }, h("button", { class: "nm", type: "button", title: "신청 내용 보기", onclick: toggle }, x.name)),
+          h("div", { class: "st" }, h("span", { class: "sos-st s" + SOS_STEPS.indexOf(x.status), text: x.status })),
+          telNode({ name: x.name, phone: digits }),
+          digits && editable ? h("a", { class: "btn small" + (isNew ? " sms-now" : ""), href: "sms:" + digits + (isNew ? mark + "body=" + encodeURIComponent(SOS_TEXT) : ""), onclick: () => { if (isNew) state.pendingSms = { sos: x.id, at: Date.now() }; } }, "💬 문자") : h("span"),
+          h("button", { class: "btn small rec", type: "button", "aria-expanded": String(isOpen), onclick: toggle }, isOpen ? "접기" : "보기")),
+        h("div", { class: "line two" }, x.address, h("br"), x.kind + " · 보증금 " + x.deposit + " / 월세 " + x.rent),
+        h("div", { class: "line" }, h("span", null, "나갈 날 ", h("b", { text: sosDate(x.moveOut) })), left ? h("span", { class: left === "지남" || left === "오늘" || Number(left.slice(2)) <= 14 ? "stale" : "", text: left }) : null, h("span", { text: "· 사진 " + x.photos + "장 · " + shortDate(x.at) + " 신청" })),
+        !isOpen && x.note ? h("div", { class: "memo", title: x.note, onclick: toggle, text: "📝 " + x.note }) : null,
+        more);
+    }
+    function renderSos() {
+      const q = state.query.trim().toLowerCase().replace(/\s/g, ""), qd = q.replace(/\D/g, "");
+      const rows = sos.items.filter((x) => !q || [x.name, x.address].some((v) => String(v || "").toLowerCase().replace(/\s/g, "").includes(q)) || (qd.length >= 3 && qd.length === q.replace(/-/g, "").length && String(x.phone || "").replace(/\D/g, "").includes(qd)));
+      // 새 신청과 끝난 신청은 최근 것부터, 진행 중인 신청은 나갈 날이 가까운 것부터
+      const order = (s) => s === SOS_STEPS[0] || s === SOS_STEPS[3] ? (a, b) => String(b.at).localeCompare(String(a.at)) : (a, b) => String(a.moveOut).localeCompare(String(b.moveOut));
+      const groups = SOS_STEPS.map((s, i) => [s, rows.filter((x) => (x.broken ? i === 0 : x.status === s)).sort(order(s))]).filter(([, l]) => l.length);
+      el("sos").replaceChildren(
+        h("p", { class: "office-note show", text: "살던 방을 먼저 빼야 하는 분들의 신청이에요. 문자로 연락하고 진행 단계를 바꿔주세요." }),
+        sos.error ? h("div", { class: "empty" }, "SOS 신청을 불러오지 못했어요. ", h("button", { class: "btn small", type: "button", onclick: loadSos }, "다시 불러오기")) : "",
+        ...(groups.length ? groups.map(([s, l]) => h("section", { class: "group" + (s === SOS_STEPS[0] ? " call" : "") }, h("div", { class: "group-head" }, h("h2", { text: s }), h("span", { class: "count", text: l.length + "명" })), h("div", { class: "list" }, limited("sos" + s, l, s === SOS_STEPS[3] ? 3 : 20, sosCard))))
+          : sos.error ? [] : [h("div", { class: "empty", text: !sos.loaded ? "불러오는 중이에요." : searching() ? "찾는 신청이 없어요." : "아직 들어온 SOS 신청이 없어요." })]));
+    }
+
     function setTab(tab) {
       state.tab = tab;
       try { localStorage.setItem("roomz-tab", tab); } catch (e) { /* 저장소를 못 쓰는 환경 */ }
@@ -1273,6 +1445,7 @@
         h("button", { class: state.tab === "mine" ? "on" : "", type: "button", onclick: () => setTab("mine") }, "예약자", h("span", { class: "long", text: " 관리" }), h("b", { text: String(mine) })),
         h("button", { class: state.tab === "office" ? "on" : "", type: "button", onclick: () => setTab("office") }, h("span", { class: "long", text: "중개사무소 " }), "전달완료", h("b", { class: todo ? "warn" : "", title: "아직 진행 중인 사람", text: String(todo) })),
         h("button", { class: state.tab === "cal" ? "on" : "", type: "button", onclick: () => setTab("cal") }, h("span", { class: "long", text: "상담 " }), "달력", h("b", { title: "오늘 상담 수", text: String(calendarEntries().filter((e) => e.day === state.today && e.current).length) })),
+        h("button", { class: state.tab === "sos" ? "on" : "", type: "button", onclick: () => setTab("sos") }, h("span", { class: "long", text: "중도퇴실 " }), "SOS", h("b", { class: sos.items.some((x) => x.status === SOS_STEPS[0]) ? "warn" : "", title: "아직 연락하지 않은 신청", text: String(sos.items.filter((x) => x.status === SOS_STEPS[0]).length) })),
         state.me.role === "owner" ? h("button", { class: state.tab === "opinion" ? "on" : "", type: "button", onclick: () => setTab("opinion") }, "의견", h("span", { class: "long", text: " 듣기" }), h("b", { title: "설문 문자를 아직 안 보낸 분", text: String(state.list.filter((r) => opinionKind(r) && !(r.result || {}).survey).length) })) : "");
     }
     function renderOfficeChips() {
@@ -1599,7 +1772,7 @@
       if (!state.tab) {
         let saved = "";
         try { saved = localStorage.getItem("roomz-tab") || ""; } catch (e) { /* 저장소를 못 쓰는 환경 */ }
-        state.tab = saved === "mine" || saved === "office" || saved === "cal" || (saved === "opinion" && state.me.role === "owner") ? saved : (state.me.role === "owner" ? "mine" : "office");
+        state.tab = saved === "mine" || saved === "office" || saved === "cal" || saved === "sos" || (saved === "opinion" && state.me.role === "owner") ? saved : (state.me.role === "owner" ? "mine" : "office");
       }
       // 예전 단추 상태가 남아 있으면 바로잡습니다.
       if (state.filter === "handed_off" || state.filter === "noresult") state.filter = "active";
@@ -1608,15 +1781,18 @@
       const office = state.tab === "office";
       const cal = state.tab === "cal";
       const opinion = state.tab === "opinion";
+      const inSos = state.tab === "sos";
       el("opinion").hidden = !opinion;
-      el("tiles").hidden = cal || opinion;
-      el("groups").hidden = office || cal || opinion;
+      el("sos").hidden = !inSos;
+      el("tiles").hidden = cal || opinion || inSos;
+      el("groups").hidden = office || cal || opinion || inSos;
       el("office").hidden = !office;
       el("office-note").hidden = !office;
       el("calendar").hidden = !cal;
       el("controls").hidden = cal;
-      el("chips").hidden = cal || opinion;
+      el("chips").hidden = cal || opinion || inSos;
       if (opinion) renderOpinion();
+      else if (inSos) renderSos();
       else if (cal) renderCalendar();
       else if (office) { renderOfficeTiles(); renderOfficeChips(); renderOffice(); }
       else { renderTiles(); renderChips(); renderGroups(); }
@@ -2368,7 +2544,7 @@
     function pageUrl() { return location.origin + location.pathname; }
 
     function takeJump() {
-      const at = /^#(p\d{1,12}|office)$/.exec(location.hash);
+      const at = /^#(p\d{1,12}|office|sos)$/.exec(location.hash);
       if (!at) return;
       state.jump = at[1];
       try { sessionStorage.setItem("roomz-jump", at[1]); } catch (e) { /* 저장소를 못 쓰는 환경 */ }
@@ -2379,6 +2555,7 @@
       try { to = to || sessionStorage.getItem("roomz-jump") || ""; sessionStorage.removeItem("roomz-jump"); } catch (e) { /* 저장소를 못 쓰는 환경 */ }
       state.jump = "";
       if (!to || el("dlg-edit").open) return;
+      if (to === "sos") { setTab("sos"); return; }
       if (to === "office") { state.officeFilter = "todo"; setTab("office"); return; }
       const r = state.list.find((x) => x.id === Number(to.slice(1)));
       if (!r) { toast("그 신청을 찾지 못했어요. 지워졌을 수 있어요."); return; }
@@ -2463,7 +2640,7 @@
     el("btn-refresh").addEventListener("click", async () => { await load(false); if (!el("view-app").hidden) toast("새로 불러왔어요"); });
     el("btn-add").addEventListener("click", () => openEdit(null));
     // 찾는 말이 바뀌면 지금 보고 있는 탭의 목록을 다시 그립니다. (전에는 '예약자 관리' 목록만 다시 그려서, 전달완료 탭에서는 찾기가 먹지 않았음)
-    el("search").addEventListener("input", (e) => { state.query = e.target.value; if (state.tab === "office") renderOffice(); else if (state.tab === "opinion") renderOpinion(); else if (state.tab !== "cal") renderGroups(); });
+    el("search").addEventListener("input", (e) => { state.query = e.target.value; if (state.tab === "office") renderOffice(); else if (state.tab === "opinion") renderOpinion(); else if (state.tab === "sos") renderSos(); else if (state.tab !== "cal") renderGroups(); });
     el("form-edit").addEventListener("submit", saveEdit);
     el("btn-cancel").addEventListener("click", () => el("dlg-edit").close());
     el("btn-delete").addEventListener("click", deleteEditing);
@@ -2491,7 +2668,7 @@
     // 화면으로 돌아왔을 때와 1분마다, 창을 열어 두지 않았으면 새로 불러옵니다.
     function refreshIfIdle() {
       if (document.hidden || el("view-app").hidden || state.busy) return;
-      if (el("dlg-bye").open || el("dlg-edit").open || el("dlg-members").open || el("dlg-import").open) return;
+      if (el("dlg-photo").open || el("dlg-bye").open || el("dlg-edit").open || el("dlg-members").open || el("dlg-import").open) return;
       if (Date.now() - state.loadedAt > 30000) load(false);
     }
     // 문자 버튼을 눌러 문자 앱에 다녀온 뒤 화면으로 돌아오면, 보냈는지 물어 '문자 보냄'으로 바꿉니다.
@@ -2500,6 +2677,11 @@
       if (!p || document.hidden || state.busy) return;
       state.pendingSms = null;
       if (Date.now() - p.at > 10 * 60 * 1000) return;
+      if (p.sos) {
+        const x = sos.items.find((i) => i.id === p.sos);
+        if (x && x.status === SOS_STEPS[0] && confirm(x.name + "님께 문자를 보냈나요?\n[확인]을 누르면 '연락함'으로 바뀌어요.")) saveSos(x, { status: SOS_STEPS[1] }, x.name + "님 · 연락함");
+        return;
+      }
       const r = state.list.find((x) => x.id === p.id);
       if (r && p.next === "part") { openSmsStep(r, p.part, p.total); return; }
       if (r && p.next === "survey") {
