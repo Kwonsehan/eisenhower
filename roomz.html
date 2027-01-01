@@ -248,7 +248,7 @@
       /* 휴대폰: 1줄 이름 + 입주 시기, 2줄 번호 + 문자 버튼 + 문자 보냄 여부, (있으면) 3줄 다음 단계 버튼 */
       .row { grid-template-columns: 1fr auto auto; gap: 6px 8px; padding: 11px 12px; }
       .row .name { grid-column: 1 / 3; grid-row: 1; }
-      .row .note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+      .row .note { padding-bottom: 0; border-bottom: 5px solid transparent; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
       .row .move { grid-column: 3; grid-row: 1; justify-self: end; }
       .row .phone { grid-column: 1; grid-row: 2; }
       .row .smsbtn { grid-column: 2; grid-row: 2; }
@@ -323,8 +323,8 @@
 
     /* 연락처(누르면 복사)와 문자 버튼. 아직 문자를 안 보낸 사람은 문자 버튼을 진하게 보여 줍니다 */
     .btn.bye { color: var(--danger); border-color: #fca5a5; }
-    #dlg-bye .bar a.btn { background: var(--danger); border-color: var(--danger); color: #fff; }
-    a.btn.sms-now { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    #dlg-bye .bar a.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn.sms-now { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
     .tel { display: inline-block; white-space: nowrap; font-weight: 700; font-size: 14.5px; font-variant-numeric: tabular-nums; color: var(--text); background: var(--bg); border: 0; border-radius: 9px; padding: 5px 10px; }
     .tel:hover { outline: 1px solid var(--accent); }
     .fresh { font-size: 11px; font-weight: 800; color: #fff; background: #dc2626; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
@@ -642,7 +642,7 @@
     const NEEDS_WEEK = ["reserved", "confirm_sent", "confirmed", "handed_off"];
     // 상담 결과 (중개사님이 적는 관리표). 계약·미계약·노쇼·취소가 적히면 서버가 진행 중 명단에서 내립니다.
     const OUTCOME = { contract: "계약", no_contract: "미계약", cancelled: "취소", postponed: "연기", no_show: "노쇼", rebook: "재예약" };
-    const RESULT_KEYS = ["assignee", "visit_dates", "visit_date", "talked", "met", "reason", "point", "sms_sent", "replied", "bye", "survey", "opinion"];
+    const RESULT_KEYS = ["assignee", "visit_dates", "visit_date", "talked", "met", "reason", "point", "sms_sent", "replied", "bye", "survey", "opinion", "recheck"];
     // 중개사님 문자 양식을 통(문자 한 건) 단위로 나눕니다. "---"만 적은 줄이 통과 통 사이의 경계입니다.
     function smsParts(text) {
       const parts = [[]];
@@ -720,6 +720,7 @@
     }
     function stageLabel(r, status) {
       if (!status && forgetLabel(r)) return forgetLabel(r);
+      if (!status && recheckDay(r)) return "재확인 " + shortDate(recheckDay(r));
       const s = status || r.status;
       if (isBroker(r) && s === "asked") return "연락함";
       if (isBroker(r) && s === "handed_off") return "상담 연결됨";
@@ -1048,24 +1049,46 @@
       return r.status === "asked" && !r.outcome && !r.week_start && !res.visit_date && !res.met && res.replied !== "y"
         && !state.replied.has(r.id) && !!r.contacted_at && daysSince(r.contacted_at) >= BYE_DAYS;
     }
+    // 확인 연락을 보낸 뒤 3일 답이 없으면 재확인 문자, 재확인을 보낸 뒤 2일 더 답이 없으면 취소 문자를 권합니다.
+    // result.recheck: 재확인 문자를 보낸 날(2027-01-05), 답장이 왔다고 누르면 "y"
+    const RECHECK_DAYS = 3, RECHECK_BYE_DAYS = 2;
+    function recheckDay(r) { const d = (r.result || {}).recheck || ""; return r.status === "confirm_sent" && d.length === 10 ? d : ""; }
+    function confirmSilent(r) {
+      const res = r.result || {};
+      if (r.status !== "confirm_sent" || isBroker(r) || state.me.role !== "owner" || r.outcome || res.met || res.visit_date || res.recheck === "y" || state.replied.has(r.id)) return "";
+      if (recheckDay(r)) return (Date.parse(state.today) - Date.parse(recheckDay(r))) / 86400000 >= RECHECK_BYE_DAYS ? "bye" : "";
+      // 예약한 주가 이미 지났으면 재확인 문구가 맞지 않으므로 권하지 않습니다.
+      return r.confirm_at && daysSince(r.confirm_at) >= RECHECK_DAYS && r.week_start && Date.parse(state.today) <= Date.parse(r.week_start) + 6 * 86400000 ? "recheck" : "";
+    }
+    function recheckText(r) {
+      return "안녕하세요! 도와줘룸즈 입니다!\n\n" + r.week_month + "월 " + r.week_no + "주 상담 예약 확인차 다시 연락드려요!\n답장이 없으시면 예약이 취소될 수 있어요 🙂\n\n오늘도 행복한 하루 되세요! 감사합니다!";
+    }
+    function confirmButton(r, kind) {
+      return h("button", { class: "btn small" + (kind === "bye" ? " bye" : " sms-now"), type: "button", onclick: (e) => { e.stopPropagation(); openBye(r, kind); } }, kind === "bye" ? "💬 취소문자" : "💬 재확인");
+    }
     function byeButton(r) {
       return h("button", { class: "btn small bye", type: "button", title: "문자를 보낸 지 " + daysSince(r.contacted_at) + "일째 답이 없어요", onclick: (e) => { e.stopPropagation(); openBye(r); } }, "💬 취소문자");
     }
-    function openBye(r) {
-      el("bye-title").textContent = r.name + "님께 취소 문자를 보낼까요?";
-      el("bye-text").textContent = shortDate(r.contacted_at) + "에 문자를 보낸 뒤 " + daysSince(r.contacted_at) + "일째 답이 없어요. 답장이 온 적 있으면 [답장 왔어요]를 눌러 주세요.";
-      el("bye-preview").textContent = BYE_TEXT;
+    function openBye(r, kind) {
+      const again = kind === "recheck", text = again ? recheckText(r) : BYE_TEXT;
+      el("bye-title").textContent = r.name + "님께 " + (again ? "재확인" : "취소") + " 문자를 보낼까요?";
+      el("bye-text").textContent = again ? shortDate(r.confirm_at) + "에 확인 연락을 보낸 뒤 " + daysSince(r.confirm_at) + "일째 답이 없어요. 답장이 온 적 있으면 [답장 왔어요]를 눌러 주세요."
+        : kind === "bye" ? shortDate(recheckDay(r)) + "에 재확인 문자까지 보냈는데 답이 없어요. 답장이 온 적 있으면 [답장 왔어요]를 눌러 주세요."
+        : shortDate(r.contacted_at) + "에 문자를 보낸 뒤 " + daysSince(r.contacted_at) + "일째 답이 없어요. 답장이 온 적 있으면 [답장 왔어요]를 눌러 주세요.";
+      el("bye-preview").textContent = text;
+      el("bye-open").textContent = again ? "💬 재확인 문자 열기" : "💬 취소 문자 열기";
+      el("bye-open").className = again ? "btn primary" : "btn danger";
       const mark = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
-      el("bye-open").href = "sms:" + r.phone + mark + "body=" + encodeURIComponent(BYE_TEXT);
-      el("bye-open").onclick = () => { el("dlg-bye").close(); state.pendingSms = { id: r.id, next: "bye", at: Date.now() }; };
+      el("bye-open").href = "sms:" + r.phone + mark + "body=" + encodeURIComponent(text);
+      el("bye-open").onclick = () => { el("dlg-bye").close(); state.pendingSms = { id: r.id, next: again ? "recheck" : "bye", at: Date.now() }; };
       el("bye-replied").onclick = async () => {
         if (state.busy) return;
         state.busy = true;
         try {
-          const data = await api("update", { id: r.id, result: withDates(Object.assign({}, r.result || {}, { replied: "y" }), datesOf(r.result)) });
+          const data = await api("update", { id: r.id, result: withDates(Object.assign({}, r.result || {}, kind ? { recheck: "y" } : { replied: "y" }), datesOf(r.result)) });
           el("dlg-bye").close();
           replaceRow(data.reservation);
-          toast(r.name + "님 · 답장 온 것으로 적었어요");
+          toast(r.name + "님 · 답장 온 것으로 적었어요" + (kind ? ". 오신다고 하면 [회신 옴 · 확정]을 눌러 주세요" : ""));
         } catch (err) { toast(err.message); } finally { state.busy = false; }
       };
       el("dlg-bye").showModal();
@@ -1076,6 +1099,7 @@
       // 문자 버튼: 번호가 있을 때만. 누른 사람을 기억해 두었다가, 화면으로 돌아오면 보냈는지 묻습니다.
       let sms = null;
       if (r.phone && editable && isSilent(r)) sms = byeButton(r);
+      else if (r.phone && editable && confirmSilent(r)) sms = confirmButton(r, confirmSilent(r));
       else if (r.phone) {
         const link = smsLink(r);
         // 계약 만기일로 제안할 주가 정해진 신규 신청자는, 문자에 들어갈 주를 버튼에 미리 보여 줍니다.
@@ -1791,7 +1815,7 @@
       Object.assign(result, withDates({}, state.editDates));
       if (r && (r.result || {}).sms_sent) result.sms_sent = r.result.sms_sent; // 화면에 칸은 없지만 지우지 않습니다
       if (r && (r.result || {}).replied) result.replied = r.result.replied;
-      for (const key of ["bye", "survey", "opinion"]) if (r && (r.result || {})[key]) result[key] = r.result[key];
+      for (const key of ["bye", "survey", "opinion", "recheck"]) if (r && (r.result || {})[key]) result[key] = r.result[key];
 
       let action, payload;
       if (!r) {
@@ -2487,8 +2511,17 @@
         } catch (err) { toast(err.message); } finally { state.busy = false; }
         return;
       }
+      if (r && p.next === "recheck") {
+        if (r.status !== "confirm_sent" || !confirm(r.name + "님께 재확인 문자를 보냈나요?\n[확인]을 누르면 보낸 날을 적고, 2일 뒤에도 답이 없으면 취소문자 버튼이 나와요.")) return;
+        state.busy = true;
+        try {
+          const data = await api("update", { id: r.id, result: withDates(Object.assign({}, r.result || {}, { recheck: state.today }), datesOf(r.result)) });
+          replaceRow(data.reservation); toast(r.name + "님 · 재확인 문자 보냄");
+        } catch (err) { toast(err.message); } finally { state.busy = false; }
+        return;
+      }
       if (r && p.next === "bye") {
-        if (r.status !== "asked" || !confirm(r.name + "님께 취소 문자를 보냈나요?\n[확인]을 누르면 '취소'로 바뀌고, 7일 뒤 이름과 연락처만 지워져요. 나머지 기록은 남아요.")) return;
+        if (!["asked", "confirm_sent"].includes(r.status) || !confirm(r.name + "님께 취소 문자를 보냈나요?\n[확인]을 누르면 '취소'로 바뀌고, 7일 뒤 이름과 연락처만 지워져요. 나머지 기록은 남아요.")) return;
         state.busy = true;
         try {
           const data = await api("update", { id: r.id, status: "cancelled", result: withDates(Object.assign({}, r.result || {}, { bye: "y" }), datesOf(r.result)) });
