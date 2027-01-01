@@ -1037,6 +1037,8 @@
     // 답장이 왔거나(휴대폰 연결로 받은 답장, [답장 왔어요]) 상담일·만남·결과가 적힌 분은 답이 있었던 것으로 봅니다.
     function isSilent(r) {
       const res = r.result || {};
+      // 취소 문자는 대표가 맡은 분에게 대표만 보냅니다. 중개사님 담당(즉시·한 달 이내)에게는 나오지 않습니다.
+      if (isBroker(r) || state.me.role !== "owner") return false;
       return r.status === "asked" && !r.outcome && !r.week_start && !res.visit_date && !res.met && res.replied !== "y"
         && !state.replied.has(r.id) && !!r.contacted_at && daysSince(r.contacted_at) >= BYE_DAYS;
     }
