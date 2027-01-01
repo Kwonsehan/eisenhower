@@ -713,7 +713,13 @@
     }
 
     // 진행 단계의 이름. 중개사님 담당 고객은 예약을 잡는 흐름이 아니므로 말을 달리합니다.
+    // 취소 문자를 보낸 분은 7일 뒤 새벽에 이름과 연락처만 지워지고 나머지 기록은 남습니다. 지워지는 날짜(늦어도 이날)를 보여 줍니다.
+    function forgetLabel(r) {
+      if (r.forgotten_at) return "취소 · 이름 지움";
+      return r.status === "cancelled" && r.bye_at ? "취소 · " + shortDate(new Date(Date.parse(r.bye_at) + 8 * 86400000).toISOString()) + " 이름 지움" : "";
+    }
     function stageLabel(r, status) {
+      if (!status && forgetLabel(r)) return forgetLabel(r);
       const s = status || r.status;
       if (isBroker(r) && s === "asked") return "연락함";
       if (isBroker(r) && s === "handed_off") return "상담 연결됨";
@@ -1283,7 +1289,7 @@
       function paint() {
         const o = outcome.value;
         badge.className = "badge " + (o ? "oc-" + o : r.status === "hold" || r.status === "cancelled" ? "st-" + r.status : "st-hold");
-        badge.textContent = o ? OUTCOME[o] : r.status === "hold" ? "보류" : r.status === "cancelled" ? "취소됨" : "결과 미기록";
+        badge.textContent = o ? OUTCOME[o] : r.status === "hold" ? "보류" : r.status === "cancelled" ? forgetLabel(r) || "취소됨" : "결과 미기록";
         // 계약이면 계약 포인트를, 그 밖의 결과면 사유를 적는 칸을 보여 줍니다. (이미 적힌 내용이 있으면 항상 보여 줌)
         pointBox.hidden = !(o === "contract" || draft.point);
         reasonBox.hidden = !((o && o !== "contract") || draft.reason);
@@ -2471,12 +2477,12 @@
         return;
       }
       if (r && p.next === "bye") {
-        if (r.status !== "asked" || !confirm(r.name + "님께 취소 문자를 보냈나요?\n[확인]을 누르면 '취소'로 바꿔요.")) return;
+        if (r.status !== "asked" || !confirm(r.name + "님께 취소 문자를 보냈나요?\n[확인]을 누르면 '취소'로 바뀌고, 7일 뒤 이름과 연락처만 지워져요. 나머지 기록은 남아요.")) return;
         state.busy = true;
         try {
           const data = await api("update", { id: r.id, status: "cancelled", result: withDates(Object.assign({}, r.result || {}, { bye: "y" }), datesOf(r.result)) });
           replaceRow(data.reservation);
-          toast(r.name + "님 · 취소");
+          toast(r.name + "님 · 취소, 7일 뒤 이름과 연락처 지움");
         } catch (err) { toast(err.message); } finally { state.busy = false; }
         return;
       }
